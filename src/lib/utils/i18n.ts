@@ -50,3 +50,18 @@ export const t = derived(translations, ($translations) => {
 		return text;
 	};
 });
+
+/**
+ * Returns a localized weekday name for a given index (0 = Monday, 6 = Sunday).
+ */
+export const getWeekdayName = (
+	index: number,
+	length: "long" | "short" = "long",
+	currentLocale: string,
+): string => {
+	// 2024-01-01 was a Monday
+	const date = new Date(Date.UTC(2024, 0, 1 + index));
+	return new Intl.DateTimeFormat(currentLocale, { weekday: length }).format(
+		date,
+	);
+};

@@ -162,3 +162,31 @@ export interface SidebarProps {
 export interface ThreadOptionsMenuProps {
 	thread: NoteThread;
 }
+
+export interface StatCardProps {
+	value: string | number;
+	label: string;
+}
+
+export interface StreakCardProps {
+	currentStreak: number;
+	bestStreak: number;
+}
+
+export interface InsightsCardProps {
+	insights: InsightResponse[];
+}
+
+export interface WeekdayChartProps {
+	distribution: number[];
+}
+
+export interface RankedListProps {
+	title: string;
+	items: { name: string; count: number }[];
+	variant: "tags" | "threads";
+}
+
+export interface RecentActivityProps {
+	dailyStats: DailyStat[];
+}
