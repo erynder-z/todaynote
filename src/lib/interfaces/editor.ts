@@ -54,3 +54,20 @@ export interface NoteFormatterProps {
 	anchor?: SelectionFloatingAnchorInstance | null;
 	visible?: boolean;
 }
+
+export interface ToolbarButtonProps {
+	path: string;
+	title: string;
+	active?: boolean;
+	danger?: boolean;
+	disabled?: boolean;
+	type?: "button" | "submit" | "reset";
+	onclick?: (e: MouseEvent) => void;
+}
+
+export interface LinkInputFormProps {
+	linkUrl: string;
+	isLink?: boolean;
+	onApply: (url: string) => void;
+	onCancel: () => void;
+}
