@@ -77,6 +77,24 @@ export interface ShortcutItemProps {
 	uppercase?: boolean;
 }
 
+export interface PasswordPromptProps {
+	mode: "export" | "import";
+	onConfirm: (password: string) => void;
+	onCancel: () => void;
+}
+
+export interface NoteResultItemProps {
+	result: SearchResult;
+	query: string;
+	variant: "list" | "masonry";
+}
+
+export interface ThreadTagResultItemProps {
+	item: ThreadSearchResult | TagSearchResult;
+	mode: "threads" | "tags";
+	variant: "list" | "masonry";
+}
+
 export interface ShortcutHint {
 	label: string;
 	key?: string;
