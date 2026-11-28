@@ -2,6 +2,7 @@ import type { Snippet } from "svelte";
 import type { ListNavigator } from "#lib/stores/listNav.svelte.ts";
 import type { ShortcutAction } from "../types/input.ts";
 import type { ModalSize, ToastType } from "../types/ui.ts";
+import type { ShortcutConfig } from "./input.ts";
 import type {
 	SearchResult,
 	TagSearchResult,
@@ -68,6 +69,12 @@ export interface SearchSidebarProps {
 
 export interface ToastProps {
 	t: Toast;
+}
+
+export interface ShortcutItemProps {
+	description: string;
+	shortcut?: ShortcutConfig;
+	uppercase?: boolean;
 }
 
 export interface ShortcutHint {
