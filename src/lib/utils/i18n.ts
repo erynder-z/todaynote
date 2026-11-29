@@ -56,7 +56,7 @@ export const t = derived(translations, ($translations) => {
  */
 export const getWeekdayName = (
 	index: number,
-	length: "long" | "short" = "long",
+	length: "long" | "short" | "narrow" = "long",
 	currentLocale: string,
 ): string => {
 	// 2024-01-01 was a Monday
@@ -64,4 +64,45 @@ export const getWeekdayName = (
 	return new Intl.DateTimeFormat(currentLocale, { weekday: length }).format(
 		date,
 	);
+};
+
+/**
+ * Parses a 'YYYY-MM-DD' note date string as a local Date at midnight.
+ * Returns null for invalid input. (Avoids the UTC parsing of `new Date(str)`.)
+ */
+export const parseNoteDate = (dateStr: string): Date | null => {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+	if (!match) return null;
+	const date = new Date(
+		Number(match[1]),
+		Number(match[2]) - 1,
+		Number(match[3]),
+	);
+	return Number.isNaN(date.getTime()) ? null : date;
+};
+
+/**
+ * Formats a Date as a local 'YYYY-MM-DD' string (inverse of parseNoteDate).
+ */
+export const localDateStr = (date: Date): string => {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, "0");
+	const day = String(date.getDate()).padStart(2, "0");
+	return `${year}-${month}-${day}`;
+};
+
+/**
+ * Formats a 'YYYY-MM-DD' note date string for display in the given locale
+ * (e.g. "Jan 5"). Falls back to the raw string for invalid dates.
+ */
+export const formatNoteDate = (
+	dateStr: string,
+	currentLocale: string,
+): string => {
+	const date = parseNoteDate(dateStr);
+	if (!date) return dateStr;
+	return new Intl.DateTimeFormat(currentLocale, {
+		month: "short",
+		day: "numeric",
+	}).format(date);
 };

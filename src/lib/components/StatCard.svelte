@@ -1,15 +1,19 @@
 <script lang="ts">
   /**
-   * A single metric card in the statistics grid (value + label).
+   * A single metric card in the statistics grid (value + label +
+   * optional context hint derived from the other statistics).
    */
   import type { StatCardProps } from '#lib/interfaces/notes.ts';
 
-  let { value, label }: StatCardProps = $props();
+  let { value, label, hint }: StatCardProps = $props();
 </script>
 
 <div class="stat-card">
   <span class="stat-value">{value}</span>
   <span class="stat-label">{label}</span>
+  {#if hint}
+    <span class="stat-hint">{hint}</span>
+  {/if}
 </div>
 
 <style>
@@ -41,6 +45,14 @@
     text-transform: uppercase;
     letter-spacing: 0.05rem;
     margin-top: 0.25rem;
+    text-align: center;
+  }
+
+  .stat-hint {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    opacity: 0.8;
+    margin-top: 0.2rem;
     text-align: center;
   }
 </style>

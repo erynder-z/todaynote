@@ -1,6 +1,8 @@
 <script lang="ts">
   /**
-   * Bar chart of the per-weekday word distribution.
+   * Bar chart of the per-weekday word distribution. Shows the word
+   * count on top of each bar, highlights the busiest weekday and
+   * reports each day's share of the total in the tooltip.
    */
   import type { WeekdayChartProps } from '#lib/interfaces/notes.ts';
   import { getWeekdayName, locale, t } from '../utils/i18n.ts';
@@ -8,18 +10,31 @@
   let { distribution }: WeekdayChartProps = $props();
 
   const maxValue = $derived(Math.max(...distribution, 1));
+  const total = $derived(distribution.reduce((sum, value) => sum + value, 0));
+  const maxIndex = $derived(distribution.indexOf(Math.max(...distribution)));
 </script>
 
 <div class="distribution-section">
   <h3>{$t('statistics.weeklyDistribution')}</h3>
   <div class="bar-chart">
     {#each distribution as value, i}
-      <div class="bar-wrapper">
-        <div
-          class="bar"
-          style="height: {(value / maxValue) * 100}%"
-          title="{value} words"
-        ></div>
+      {@const percent = total > 0 ? Math.round((value / total) * 100) : 0}
+      <div class="bar-col">
+        <span class="bar-value"
+          >{value > 0 ? value.toLocaleString($locale) : ''}</span
+        >
+        <div class="bar-area">
+          <div
+            class="bar"
+            class:max={value > 0 && i === maxIndex}
+            style="height: {(value / maxValue) * 100}%"
+            title={$t('statistics.weekday.share', {
+              day: getWeekdayName(i, 'long', $locale),
+              words: value,
+              percent,
+            })}
+          ></div>
+        </div>
         <span class="bar-label">{getWeekdayName(i, 'short', $locale)}</span>
       </div>
     {/each}
@@ -47,19 +62,32 @@
 
   .bar-chart {
     display: flex;
-    height: 10rem;
-    padding-top: 1rem;
+    height: 12rem;
     gap: 0.5rem;
   }
 
-  .bar-wrapper {
+  .bar-col {
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
     align-items: center;
     height: 100%;
-    gap: 0.5rem;
+    gap: 0.25rem;
+  }
+
+  .bar-value {
+    height: 0.9rem;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar-area {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
   }
 
   .bar {
@@ -70,7 +98,11 @@
     transition:
       height 0.3s ease,
       opacity 0.2s ease;
-    opacity: 0.7;
+    opacity: 0.45;
+  }
+
+  .bar.max {
+    opacity: 1;
   }
 
   .bar:hover {

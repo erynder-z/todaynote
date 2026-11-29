@@ -115,3 +115,12 @@ export interface Toast {
 	duration?: number;
 	action?: ToastAction;
 }
+
+export interface DayCell {
+	date: string;
+	words: number;
+	chars: number;
+	level: number;
+	future: boolean;
+	outside: boolean;
+}

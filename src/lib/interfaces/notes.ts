@@ -166,11 +166,15 @@ export interface ThreadOptionsMenuProps {
 export interface StatCardProps {
 	value: string | number;
 	label: string;
+	hint?: string;
 }
 
-export interface StreakCardProps {
-	currentStreak: number;
-	bestStreak: number;
+export interface JournalCardProps {
+	activeDays: number;
+	firstDate: string | null;
+	weekActivity: { date: string; words: number }[];
+	activeLast30: number;
+	bestWeekWords: number;
 }
 
 export interface InsightsCardProps {
@@ -188,5 +192,10 @@ export interface RankedListProps {
 }
 
 export interface RecentActivityProps {
+	dailyStats: DailyStat[];
+	trendPercent: number | null;
+}
+
+export interface ActivityHeatmapProps {
 	dailyStats: DailyStat[];
 }

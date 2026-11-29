@@ -1,11 +1,19 @@
 <script lang="ts">
   /**
-   * A ranked name/count list, used for the top tags and top threads
-   * sections of the statistics view.
+   * A ranked name/count list with proportional bars, used for the
+   * top tags and top threads sections of the statistics view.
    */
   import type { RankedListProps } from '#lib/interfaces/notes.ts';
+  import { t } from '../utils/i18n.ts';
 
   let { title, items, variant }: RankedListProps = $props();
+
+  const maxCount = $derived(
+    items.length > 0 ? Math.max(...items.map((item) => item.count)) : 1,
+  );
+  const emptyKey = $derived(
+    variant === 'tags' ? 'statistics.empty.tags' : 'statistics.empty.threads',
+  );
 </script>
 
 <section class={variant === 'tags' ? 'top-tags' : 'top-threads'}>
@@ -13,18 +21,20 @@
   <div class={variant === 'tags' ? 'tag-list' : 'thread-list'}>
     {#each items as item}
       <div class={variant === 'tags' ? 'tag-item' : 'thread-item'}>
-        <span class={variant === 'tags' ? 'tag-name' : 'thread-name'}
-          >{variant === 'tags' ? `#${item.name}` : item.name}</span
-        >
+        <span class={variant === 'tags' ? 'tag-name' : 'thread-name'}>
+          {variant === 'tags' ? `#${item.name}` : item.name}
+        </span>
+        <span class="bar-track">
+          <span class="bar" style="width: {(item.count / maxCount) * 100}%"
+          ></span>
+        </span>
         <span class={variant === 'tags' ? 'tag-count' : 'thread-count'}
           >{item.count}</span
         >
       </div>
     {/each}
     {#if items.length === 0}
-      <div class="empty-state">
-        {variant === 'tags' ? 'No tags found' : 'No threads found'}
-      </div>
+      <div class="empty-state">{$t(emptyKey)}</div>
     {/if}
   </div>
 </section>
@@ -50,8 +60,10 @@
 
   .tag-item,
   .thread-item {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(6rem, auto) 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
     padding: 0.5rem 0.75rem;
     background-color: var(--bg-surface);
     border-radius: 0.35rem;
@@ -68,12 +80,32 @@
   .thread-name {
     color: var(--accent);
     font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bar-track {
+    height: 0.4rem;
+    background-color: var(--bg-base);
+    border-radius: 0.25rem;
+    overflow: hidden;
+  }
+
+  .bar {
+    display: block;
+    height: 100%;
+    background-color: var(--accent);
+    opacity: 0.7;
+    border-radius: 0.25rem;
+    transition: width 0.3s ease;
   }
 
   .tag-count,
   .thread-count {
     color: var(--text-muted);
     font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .empty-state {
