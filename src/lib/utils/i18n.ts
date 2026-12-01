@@ -67,6 +67,13 @@ export const getWeekdayName = (
 };
 
 /**
+ * Sort/display key for a note: the `created` metadata date when present,
+ * otherwise the date encoded in the note filename.
+ */
+export const noteDateKey = (created: string | null, filename: string): string =>
+	created ?? filename.replace(/[.]md$/, "");
+
+/**
  * Parses a 'YYYY-MM-DD' note date string as a local Date at midnight.
  * Returns null for invalid input. (Avoids the UTC parsing of `new Date(str)`.)
  */

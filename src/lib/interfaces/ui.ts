@@ -6,6 +6,7 @@ import type { ShortcutConfig } from "./input.ts";
 import type {
 	SearchResult,
 	TagSearchResult,
+	ThreadAggregationItem,
 	ThreadSearchResult,
 } from "./notes";
 
@@ -47,6 +48,16 @@ export interface IdentIconProps {
 	title?: string;
 	size?: number;
 	style?: "dotmatrix" | "round" | "none";
+}
+
+export interface TimelineKindIconProps {
+	kind: string;
+}
+
+export interface AggregationTimelineProps {
+	items: ThreadAggregationItem[];
+	activeIndex: number;
+	onSelect: (index: number) => void;
 }
 
 export interface IdentIconVariantProps {
@@ -123,4 +134,20 @@ export interface DayCell {
 	level: number;
 	future: boolean;
 	outside: boolean;
+}
+
+export interface TimelinePoint {
+	index: number;
+	left: number;
+	kind: string;
+	dateLabel: string;
+	title: string;
+}
+
+export interface DisplayPoint {
+	left: number;
+	indices: number[];
+	kind: string;
+	dateLabel: string;
+	title: string;
 }

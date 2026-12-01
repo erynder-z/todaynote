@@ -2,12 +2,14 @@
   /**
    * Component for displaying aggregated content (threads) from multiple notes.
    */
+  import { onDestroy } from 'svelte';
   import { sessionState, settings, t, toast } from '#lib';
-  import type { AggregatedThreadItem } from '#lib/interfaces/notes.ts';
-  import { locale } from '#lib/utils/i18n.ts';
+  import type { ThreadAggregationItem } from '#lib/interfaces/notes.ts';
+  import { locale, noteDateKey } from '#lib/utils/i18n.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { aggregationItemPlugin } from '../plugins/aggregationItemPlugin.ts';
   import { linkOpenerPlugin } from '../plugins/linkOpenerPlugin.ts';
+  import AggregationTimeline from './AggregationTimeline.svelte';
   import MilkdownEditor from './MilkdownEditor.svelte';
 
   let aggregation = $derived(sessionState.aggregatedThread);
@@ -17,27 +19,110 @@
   const createInternalLink = (filename: string, threadId: string) =>
     `https://todaynote.internal/open/${encodeURIComponent(filename)}/${encodeURIComponent(threadId)}`;
 
-  const renderItem = (item: AggregatedThreadItem) => {
-    const formattedDate = notesService.formatNoteDateFromMetadata(
+  const dateKey = (item: ThreadAggregationItem) =>
+    noteDateKey(item.created, item.filename);
+
+  // Newest first, matching the ordering used elsewhere in the app.
+  let sortedItems = $derived.by(() => {
+    if (!aggregation) return [];
+    return [...aggregation.items].sort((a, b) =>
+      dateKey(b).localeCompare(dateKey(a)),
+    );
+  });
+
+  const formatItemDate = (item: ThreadAggregationItem) =>
+    notesService.formatNoteDateFromMetadata(
       item.created,
       item.filename,
       $locale,
       settings.dateFormatStyle,
     );
 
+  /**
+   * Header summary: entry count plus the covered date range.
+   */
+  let summary = $derived.by(() => {
+    if (sortedItems.length === 0) return null;
+
+    const count = sortedItems.length;
+    const countLabel = $t(
+      count === 1
+        ? 'search.thread_count_single'
+        : 'search.thread_count_multiple',
+      { count },
+    );
+
+    const newest = sortedItems[0];
+    const oldest = sortedItems[sortedItems.length - 1];
+    const rangeLabel =
+      dateKey(newest) === dateKey(oldest)
+        ? formatItemDate(newest)
+        : $t('thread.aggregation.range', {
+            from: formatItemDate(oldest),
+            to: formatItemDate(newest),
+          });
+
+    return { countLabel, rangeLabel };
+  });
+
+  const renderItem = (item: ThreadAggregationItem) => {
+    const formattedDate = formatItemDate(item);
     const link = createInternalLink(item.filename, item.threadId);
 
-    return `## [${formattedDate}](${link})
+    return `## [${formattedDate}](${link} "${item.filename}")
 
 ${item.content}`;
   };
 
   let combinedContent = $derived.by(() => {
-    if (!aggregation || aggregation.items.length === 0) return '';
-    const item_separator = '\n\n---\n\n';
-
-    return aggregation.items.map(renderItem).join(item_separator);
+    if (sortedItems.length === 0) return '';
+    return sortedItems.map(renderItem).join('\n\n');
   });
+
+  let editorWrapper: HTMLElement | null = $state(null);
+  let activeIndex = $state(0);
+  let scrollRaf = 0;
+
+  // Reset the active timeline point whenever the aggregated content changes.
+  $effect(() => {
+    void combinedContent;
+    activeIndex = 0;
+  });
+
+  onDestroy(() => {
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+  });
+
+  const getItemNodes = (): HTMLElement[] =>
+    editorWrapper
+      ? Array.from(
+          editorWrapper.querySelectorAll<HTMLElement>('.aggregation-list-item'),
+        )
+      : [];
+
+  const scrollToItem = (index: number) => {
+    const node = getItemNodes()[index];
+    if (!node) return;
+    activeIndex = index;
+    node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Highlight the timeline point of the entry currently at the top while scrolling.
+  const handleEditorScroll = () => {
+    if (scrollRaf || !editorWrapper) return;
+    scrollRaf = requestAnimationFrame(() => {
+      scrollRaf = 0;
+      if (!editorWrapper) return;
+      const nodes = getItemNodes();
+      if (nodes.length === 0) return;
+      const top = editorWrapper.getBoundingClientRect().top;
+      let best = 0;
+      nodes.forEach((node, index) => {
+        if (node.getBoundingClientRect().top <= top + 8) best = index;
+      });
+      activeIndex = best;
+    });
+  };
 
   /**
    * Opens the original note
@@ -56,43 +141,64 @@ ${item.content}`;
     }
   };
 
-  // Handle container clicks directly to bypass ProseMirror's event loop (especially in readonly mode)
+  /**
+   * Opens the original note for an internal entry link. The link URL is
+   * fake; the surrounding .aggregation-list-item wrapper carries the target
+   * note in its data attributes. Returns true when the event was handled.
+   */
+  const openFromEvent = (event: MouseEvent | KeyboardEvent): boolean => {
+    const target = event.target as HTMLElement | null;
+    const anchor = target?.closest('a[href]');
+    if (!anchor) return false;
+    if (!anchor.getAttribute('href')?.includes('todaynote.internal/open/'))
+      return false;
+
+    const item = anchor.closest('.aggregation-list-item');
+    const filename = item?.getAttribute('data-filename');
+    if (!filename) return false;
+
+    void openOriginalNote(filename, item?.getAttribute('data-thread-id') ?? '');
+    return true;
+  };
+
+  // Handle container interactions directly to bypass ProseMirror's event loop (especially in readonly mode)
   const handleContainerClick = (event: MouseEvent) => {
-    const anchor = (
-      event.target as HTMLElement | null
-    )?.closest<HTMLAnchorElement>('a[href]');
-    if (!anchor) return;
-
-    const rawHref = anchor.getAttribute('href');
-    if (!rawHref?.includes('todaynote.internal/open/')) return;
-
+    if (!openFromEvent(event)) return;
     event.preventDefault();
     event.stopPropagation();
+  };
 
-    const url = new URL(rawHref);
-
-    if (url.protocol !== 'https:' || url.hostname !== 'todaynote.internal')
-      return;
-
-    const [, action, filename, threadId] = url.pathname.split('/');
-
-    if (action !== 'open' || !filename) return;
-
+  const handleContainerKeydown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || !openFromEvent(event)) return;
     event.preventDefault();
     event.stopPropagation();
-
-    openOriginalNote(
-      decodeURIComponent(filename),
-      decodeURIComponent(threadId ?? ''),
-    );
   };
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="aggregation-container" onclickcapture={handleContainerClick}>
+<div
+  class="aggregation-container"
+  onclickcapture={handleContainerClick}
+  onkeydowncapture={handleContainerKeydown}
+>
   {#if aggregation && aggregation.items.length > 0}
-    <div class="editor-wrapper">
+    {#if summary}
+      <div class="aggregation-header">
+        <span class="count">{summary.countLabel}</span>
+        <span class="range">{summary.rangeLabel}</span>
+      </div>
+    {/if}
+    <AggregationTimeline
+      items={sortedItems}
+      {activeIndex}
+      onSelect={scrollToItem}
+    />
+    <div
+      class="editor-wrapper"
+      bind:this={editorWrapper}
+      onscroll={handleEditorScroll}
+    >
       <MilkdownEditor
         content={combinedContent}
         readonly
@@ -101,7 +207,7 @@ ${item.content}`;
     </div>
   {:else}
     <div class="empty-state">
-      <p class="muted">No content found for this thread.</p>
+      <p class="muted">{$t('thread.aggregation.empty')}</p>
     </div>
   {/if}
 </div>
@@ -113,6 +219,27 @@ ${item.content}`;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .aggregation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.25rem 0.25rem 0.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .aggregation-header .count {
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .aggregation-header .range {
+    color: var(--text-muted);
   }
 
   .editor-wrapper {
@@ -138,6 +265,7 @@ ${item.content}`;
     border-left: 0.25rem solid
       color-mix(in srgb, var(--accent), transparent 80%);
     padding: 0 1rem;
+    scroll-margin-top: 0.75rem;
   }
 
   .editor-wrapper :global(.milkdown .aggregation-list-item:first-child) {
