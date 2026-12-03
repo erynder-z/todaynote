@@ -37,4 +37,6 @@ export type ShortcutAction =
 	| "toggleCode"
 	| "toggleBlockquote"
 	| "toggleLink"
-	| "copySelection";
+	| "copySelection"
+	| "aggregationPrevEntry"
+	| "aggregationNextEntry";

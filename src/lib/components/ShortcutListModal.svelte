@@ -47,6 +47,17 @@
     }),
   );
 
+  const aggregationItems = $derived([
+    {
+      description: $t('shortcuts.aggregation.prev_entry'),
+      shortcut: settings.shortcuts.aggregationPrevEntry,
+    },
+    {
+      description: $t('shortcuts.aggregation.next_entry'),
+      shortcut: settings.shortcuts.aggregationNextEntry,
+    },
+  ]);
+
   const searchItems = $derived([
     {
       description: $t('shortcuts.search.toggle_fuzzy'),
@@ -128,6 +139,13 @@
     />
   </div>
 
+  <div class="aggregation-shortcuts">
+    <h3>{$t('shortcuts.aggregation.description')}</h3>
+    {#each aggregationItems as item (item.description)}
+      <ShortcutItem description={item.description} shortcut={item.shortcut} />
+    {/each}
+  </div>
+
   <div class="search-shortcuts">
     <h3>{$t('shortcuts.search.description')}</h3>
     {#each searchItems as item (item.description)}
@@ -178,6 +196,7 @@
   }
 
   .tag-shortcuts h3,
+  .aggregation-shortcuts h3,
   .search-shortcuts h3,
   .thread-option-shortcuts h3,
   .text-formatting-shortcuts h3 {

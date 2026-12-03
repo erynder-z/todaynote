@@ -7,6 +7,7 @@
   import type { ThreadAggregationItem } from '#lib/interfaces/notes.ts';
   import { locale, noteDateKey } from '#lib/utils/i18n.ts';
   import { notesService } from '#lib/utils/notes.ts';
+  import { useShortcuts } from '#lib/utils/shortcuts.ts';
   import { aggregationItemPlugin } from '../plugins/aggregationItemPlugin.ts';
   import { linkOpenerPlugin } from '../plugins/linkOpenerPlugin.ts';
   import AggregationTimeline from './AggregationTimeline.svelte';
@@ -100,14 +101,39 @@ ${item.content}`;
         )
       : [];
 
+  // Scrolls the editor so the given entry sits at the top. Deliberately
+  // instant (no smooth animation): the scroll-spy then always computes the
+  // same index, so keyboard stepping can never race a mid-animation update.
+  // The node lands 4px below the top edge, inside the spy's 8px threshold.
   const scrollToItem = (index: number) => {
     const node = getItemNodes()[index];
-    if (!node) return;
+    if (!node || !editorWrapper) return;
     activeIndex = index;
-    node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const delta =
+      node.getBoundingClientRect().top -
+      editorWrapper.getBoundingClientRect().top;
+    editorWrapper.scrollTop += delta - 4;
   };
 
-  // Highlight the timeline point of the entry currently at the top while scrolling.
+  // Steps through the entries in reading order (top to bottom): direction 1
+  // (ArrowRight/ArrowDown) moves to the next entry, -1 to the previous one.
+  const stepTimeline = (direction: 1 | -1) => {
+    const count = sortedItems.length;
+    if (count === 0) return;
+    const next = Math.min(count - 1, Math.max(0, activeIndex + direction));
+    if (next !== activeIndex) scrollToItem(next);
+  };
+
+  // Keyboard navigation for the timeline; the key bindings come from the
+  // configured shortcuts (aggregationPrevEntry/aggregationNextEntry).
+  useShortcuts({
+    aggregationPrevEntry: () => stepTimeline(-1),
+    aggregationNextEntry: () => stepTimeline(1),
+  });
+
+  // Highlight the timeline point of the entry currently at the top while
+  // scrolling manually. Programmatic scrolls are instant, so by the time
+  // this runs they already agree with activeIndex.
   const handleEditorScroll = () => {
     if (scrollRaf || !editorWrapper) return;
     scrollRaf = requestAnimationFrame(() => {
@@ -265,7 +291,6 @@ ${item.content}`;
     border-left: 0.25rem solid
       color-mix(in srgb, var(--accent), transparent 80%);
     padding: 0 1rem;
-    scroll-margin-top: 0.75rem;
   }
 
   .editor-wrapper :global(.milkdown .aggregation-list-item:first-child) {

@@ -392,6 +392,24 @@ impl Default for AppConfig {
                 description: "Copy selected text".to_string(),
             },
         );
+        shortcuts.insert(
+            "aggregationPrevEntry".to_string(),
+            ShortcutConfig {
+                key: "ArrowRight,ArrowUp".to_string(),
+                primary: true,
+                secondary: true,
+                description: "Previous aggregation entry".to_string(),
+            },
+        );
+        shortcuts.insert(
+            "aggregationNextEntry".to_string(),
+            ShortcutConfig {
+                key: "ArrowLeft,ArrowDown".to_string(),
+                primary: true,
+                secondary: true,
+                description: "Next aggregation entry".to_string(),
+            },
+        );
 
         Self {
             notes_folder,
