@@ -291,5 +291,8 @@
 	"pinned_threads.title": "固定されたスレッド",
 	"pinned_threads.count": "{{count}} 個の固定スレッド",
 	"pinned_threads.no_content": "このスレッドには内容がありません",
-	"pinned_threads.empty": "固定されたスレッドはありません"
+	"pinned_threads.empty": "固定されたスレッドはありません",
+	"search.unified": "統合",
+	"search.start_typing_unified": "ノートを検索... (/t スレッド, # タグフィルター)",
+	"search.tag_popup_hint": "ノートを絞り込むタグを選択"
 }

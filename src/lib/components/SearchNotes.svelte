@@ -10,6 +10,7 @@
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
   import { notesService } from '#lib/utils/notes.ts';
+  import { parseUnifiedQuery } from '#lib/utils/search.ts';
   import { ListNavigator } from '../stores/listNav.svelte.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
@@ -18,9 +19,10 @@
   import { useShortcuts } from '../utils/shortcuts.ts';
   import ModalFooter from './ModalFooter.svelte';
   import SearchInput from './SearchInput.svelte';
+  import SearchModeTabs from './SearchModeTabs.svelte';
   import SearchResultsContainer from './SearchResultsContainer.svelte';
-  import SearchSidebar from './SearchSidebar.svelte';
   import SearchStatusView from './SearchStatusView.svelte';
+  import TagFilterPopup from './TagFilterPopup.svelte';
 
   let query = $state('');
   let results = $state<
@@ -29,13 +31,28 @@
   let isSearching = $state(false);
   let searchId = 0;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let unifiedTag = $state<string | null>(null);
+  let tagPopupItems = $state<TagSearchResult[]>([]);
+  let resultMode = $state<'notes' | 'threads'>('notes');
+  /** Highlighted tag in the popup (keyboard navigation). */
+  let popupIndex = $state(0);
+
+  /** Whether the # tag popup is currently open. */
+  const popupOpen = $derived(
+    settings.searchMode === 'unified' && parseUnifiedQuery(query).showTagPopup,
+  );
+
+  /** Result type used for rendering/selection: unified mode delegates to resultMode. */
+  const effectiveMode = () =>
+    settings.searchMode === 'unified' ? resultMode : settings.searchMode;
 
   const nav = new ListNavigator(
     () => results.length,
     (i) => {
-      if (settings.searchMode === 'notes') {
+      const mode = effectiveMode();
+      if (mode === 'notes') {
         selectResult(results[i] as SearchResult);
-      } else if (settings.searchMode === 'threads') {
+      } else if (mode === 'threads') {
         selectThread(results[i] as ThreadSearchResult);
       } else if (settings.searchSelectedTag) {
         selectResult(results[i] as SearchResult);
@@ -63,14 +80,17 @@
           ? 'threads'
           : settings.searchMode === 'threads'
             ? 'tags'
-            : 'notes',
+            : settings.searchMode === 'tags'
+              ? 'unified'
+              : 'notes',
       );
     },
   });
 
-  const setSearchMode = (mode: 'notes' | 'threads' | 'tags') => {
+  const setSearchMode = (mode: 'notes' | 'threads' | 'tags' | 'unified') => {
     settings.setSearchMode(mode);
     settings.setSearchSelectedTag(null);
+    unifiedTag = null;
     query = '';
     results = [];
     performSearch();
@@ -85,10 +105,11 @@
 
     if (
       !query.trim() &&
-      settings.searchMode === 'notes' &&
+      (settings.searchMode === 'notes' || settings.searchMode === 'unified') &&
       !settings.searchSelectedTag
     ) {
       results = [];
+      tagPopupItems = [];
       isSearching = false;
       nav.reset();
       return;
@@ -97,6 +118,8 @@
     isSearching = true;
     try {
       const { searchMode, searchIsFuzzy, searchSelectedTag } = settings;
+
+      const parsed = searchMode === 'unified' ? parseUnifiedQuery(query) : null;
 
       const searchActions = {
         notes: () => notesService.searchNotes(query, searchIsFuzzy),
@@ -109,11 +132,32 @@
                 searchIsFuzzy,
               )
             : notesService.searchTags(query, searchIsFuzzy),
+        unified: async () => {
+          if (!parsed) return notesService.searchNotes(query, searchIsFuzzy);
+          if (parsed.kind === 'threads')
+            return notesService.searchThreads(parsed.text, searchIsFuzzy);
+          if (parsed.kind === 'tagFilter') {
+            tagPopupItems = await notesService.searchTags('', searchIsFuzzy);
+            if (unifiedTag)
+              return notesService.searchNotesByTag(
+                unifiedTag,
+                parsed.text,
+                searchIsFuzzy,
+              );
+          }
+          return notesService.searchNotes(parsed.text, searchIsFuzzy);
+        },
       };
 
       const data = await searchActions[searchMode]();
 
-      if (id === searchId) results = data;
+      if (id === searchId) {
+        results = data;
+        if (parsed)
+          resultMode = parsed.kind === 'threads' ? 'threads' : 'notes';
+        if (!parsed?.showTagPopup) tagPopupItems = [];
+        popupIndex = parsed?.showTagPopup ? 0 : -1;
+      }
     } catch (error) {
       console.error('Search error:', error);
       if (id === searchId) results = [];
@@ -127,8 +171,18 @@
 
   /**
    * Handles input changes with debouncing.
+   * In unified mode, typing past the # trigger dismisses the tag popup
+   * and strips the # prefix, so the popup forces a select-or-dismiss
+   * choice instead of lingering in the query.
    */
   const onInput = () => {
+    if (
+      settings.searchMode === 'unified' &&
+      query.length > 1 &&
+      query.startsWith('#')
+    ) {
+      query = query.slice(1);
+    }
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(performSearch, 200);
   };
@@ -186,9 +240,57 @@
   };
 
   /**
+   * Applies a tag picked from the # popup and strips the # prefix:
+   * the tag becomes a chip, the remaining text stays as the note query.
+   */
+  const selectTagFromPopup = (tag: TagSearchResult) => {
+    unifiedTag = tag.name;
+    query = parseUnifiedQuery(query).text;
+    performSearch();
+  };
+
+  /**
+   * Closes the # tag popup without applying a tag, removing the #
+   * prefix from the query.
+   */
+  const closeTagPopup = () => {
+    const parsed = parseUnifiedQuery(query);
+    if (settings.searchMode === 'unified' && parsed.showTagPopup) {
+      query = parsed.text;
+      performSearch();
+    }
+  };
+
+  /**
    * Handles global keydown events for list navigation.
+   * While the # tag popup is open it owns the keyboard: arrows move the
+   * highlight, Enter picks a tag, Escape dismisses. Printable keys fall
+   * through to the input, which dismisses the popup via onInput.
    */
   const handleKeydown = (e: KeyboardEvent) => {
+    if (popupOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeTagPopup();
+        return;
+      }
+      const count = tagPopupItems.length;
+      if (count > 0 && e.key === 'ArrowDown') {
+        e.preventDefault();
+        popupIndex = (popupIndex + 1) % count;
+        return;
+      }
+      if (count > 0 && e.key === 'ArrowUp') {
+        e.preventDefault();
+        popupIndex = (popupIndex - 1 + count) % count;
+        return;
+      }
+      if (e.key === 'Enter' && tagPopupItems[popupIndex]) {
+        e.preventDefault();
+        selectTagFromPopup(tagPopupItems[popupIndex]);
+        return;
+      }
+    }
     if (results.length === 0) return;
 
     if (shouldHandleMasonryKey(e)) return;
@@ -223,21 +325,24 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="search-container" onkeydown={handleKeydown}>
   <div class="control-center">
-    <SearchSidebar
-      searchMode={settings.searchMode}
-      selectedTag={settings.searchSelectedTag}
-      onModeChange={setSearchMode}
-    />
-
     <main class="main-content">
       <div class="toolbar">
         <SearchInput
           bind:query
           isFuzzy={settings.searchIsFuzzy}
           searchMode={settings.searchMode}
-          selectedTag={settings.searchSelectedTag}
+          selectedTag={settings.searchMode === 'unified'
+            ? unifiedTag
+            : settings.searchSelectedTag}
           {onInput}
-          onClearTag={clearTagFilter}
+          onClearTag={() => {
+            if (settings.searchMode === 'unified') {
+              unifiedTag = null;
+              performSearch();
+            } else {
+              clearTagFilter();
+            }
+          }}
           onClearQuery={() => {
             query = '';
             performSearch();
@@ -245,14 +350,33 @@
           onToggleFuzzy={() =>
             settings.setSearchIsFuzzy(!settings.searchIsFuzzy)}
         />
+
+        {#if popupOpen}
+          <TagFilterPopup
+            tags={tagPopupItems}
+            activeTag={unifiedTag}
+            highlighted={popupIndex}
+            onNavigate={(i) => (popupIndex = i)}
+            onSelect={selectTagFromPopup}
+            onClose={closeTagPopup}
+          />
+        {/if}
       </div>
+
+      <SearchModeTabs
+        searchMode={settings.searchMode}
+        selectedTag={settings.searchSelectedTag}
+        onModeChange={setSearchMode}
+      />
 
       <div class="results-area" class:loading={isSearching}>
         {#if results.length > 0}
           <SearchResultsContainer
             {results}
-            searchMode={settings.searchMode}
-            selectedTag={settings.searchSelectedTag}
+            searchMode={effectiveMode() as 'notes' | 'threads' | 'tags'}
+            selectedTag={settings.searchMode === 'unified'
+              ? unifiedTag
+              : settings.searchSelectedTag}
             {query}
             {nav}
             bind:masonryLayout
@@ -265,7 +389,9 @@
             {isSearching}
             hasResults={results.length > 0}
             {query}
-            selectedTag={settings.searchSelectedTag}
+            selectedTag={settings.searchMode === 'unified'
+              ? unifiedTag
+              : settings.searchSelectedTag}
           />
         {/if}
       </div>
@@ -314,28 +440,24 @@
   }
 
   .control-center {
-    display: grid;
-    grid-template-columns: 220px 1fr;
+    display: flex;
+    flex-direction: column;
     flex: 1;
     overflow: hidden;
-  }
-
-  @media (max-width: 768px) {
-    .control-center {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto 1fr;
-    }
   }
 
   .main-content {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 0;
     background-color: var(--bg-main);
     overflow: hidden;
   }
 
   .toolbar {
-    padding: 1rem 2rem;
+    position: relative;
+    padding: 1rem 2rem 0.5rem;
     background-color: var(--bg-surface);
     display: flex;
     justify-content: center;
@@ -344,6 +466,7 @@
 
   .results-area {
     flex: 1;
+    min-height: 0;
     overflow: hidden;
     position: relative;
     display: flex;

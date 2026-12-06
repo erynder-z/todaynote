@@ -30,6 +30,8 @@
         return $t('search.start_typing_threads');
       case 'tags':
         return $t('search.start_typing_tags');
+      case 'unified':
+        return $t('search.start_typing_unified');
       default:
         return $t('search.start_typing');
     }
