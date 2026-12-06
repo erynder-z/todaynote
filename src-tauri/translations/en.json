@@ -292,5 +292,8 @@
 	"pinned_threads.title": "Pinned Threads",
 	"pinned_threads.count": "{{count}} pinned threads",
 	"pinned_threads.no_content": "No content available for this thread",
-	"pinned_threads.empty": "No pinned threads"
+	"pinned_threads.empty": "No pinned threads",
+	"search.unified": "Unified",
+	"search.start_typing_unified": "Search notes... (/t threads, # tag filter)",
+	"search.tag_popup_hint": "Pick a tag to filter notes"
 }

@@ -4,6 +4,29 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { SearchResult } from "#lib/interfaces/notes.ts";
+import type { UnifiedQuery } from "#lib/interfaces/search.ts";
+
+/**
+ * Parses a unified-mode query into its intent:
+ * - "/t ..." searches threads, "#" opens the tag filter popup and
+ *   searches notes (optionally tag-filtered), anything else searches
+ *   full note content.
+ */
+export const parseUnifiedQuery = (query: string): UnifiedQuery => {
+	if (/^\/t(\s|$)/.test(query))
+		return {
+			kind: "threads",
+			text: query.slice(2).trimStart(),
+			showTagPopup: false,
+		};
+	if (/^#(\s|$)/.test(query))
+		return {
+			kind: "tagFilter",
+			text: query.slice(1).trimStart(),
+			showTagPopup: true,
+		};
+	return { kind: "notes", text: query, showTagPopup: false };
+};
 
 /**
  * Processes search results using backend filtering and sorting.

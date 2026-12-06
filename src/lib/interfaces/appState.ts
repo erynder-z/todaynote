@@ -37,7 +37,7 @@ export interface AppPayload {
 	rememberAppLayout: boolean;
 	notesListLayout: "list" | "masonry";
 	rememberSettings: boolean;
-	searchMode: "notes" | "threads" | "tags";
+	searchMode: "notes" | "threads" | "tags" | "unified";
 	searchIsFuzzy: boolean;
 	searchSelectedTag: string | null;
 	sidebarOpen: boolean;

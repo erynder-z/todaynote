@@ -291,5 +291,8 @@
 	"pinned_threads.title": "Gepinnte Threads",
 	"pinned_threads.count": "{{count}} gepinnte Threads",
 	"pinned_threads.no_content": "Kein Inhalt verfügbar für diesen Thread",
-	"pinned_threads.empty": "Keine gepinnten Threads"
+	"pinned_threads.empty": "Keine gepinnten Threads",
+	"search.unified": "Unified",
+	"search.start_typing_unified": "Notizen durchsuchen... (/t Threads, # Tag-Filter)",
+	"search.tag_popup_hint": "Tag zum Filtern der Notizen wählen"
 }

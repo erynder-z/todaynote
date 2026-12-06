@@ -17,6 +17,7 @@ import {
 	filterResultsByFilename,
 	filterResultsByScore,
 	limitResults,
+	parseUnifiedQuery,
 	processSearchResults,
 	processSearchResultsClient,
 	sortSearchResults,
@@ -61,6 +62,65 @@ const mockResults: SearchResult[] = [
 		indices: [0, 2],
 	},
 ];
+
+describe("parseUnifiedQuery", () => {
+	it("treats plain text as a full note search", () => {
+		expect(parseUnifiedQuery("cocoa")).toEqual({
+			kind: "notes",
+			text: "cocoa",
+			showTagPopup: false,
+		});
+	});
+
+	it("parses /t as a thread search", () => {
+		expect(parseUnifiedQuery("/t ice")).toEqual({
+			kind: "threads",
+			text: "ice",
+			showTagPopup: false,
+		});
+	});
+
+	it("parses bare /t as a thread search with empty text", () => {
+		expect(parseUnifiedQuery("/t")).toEqual({
+			kind: "threads",
+			text: "",
+			showTagPopup: false,
+		});
+	});
+
+	it("parses # as a tag filter with popup", () => {
+		expect(parseUnifiedQuery("# cocoa")).toEqual({
+			kind: "tagFilter",
+			text: "cocoa",
+			showTagPopup: true,
+		});
+	});
+
+	it("parses bare # as tag filter with popup and empty text", () => {
+		expect(parseUnifiedQuery("#")).toEqual({
+			kind: "tagFilter",
+			text: "",
+			showTagPopup: true,
+		});
+	});
+
+	it("does not treat / inside text as a prefix", () => {
+		expect(parseUnifiedQuery("cocoa/today").kind).toBe("notes");
+		expect(parseUnifiedQuery("a /t b").kind).toBe("notes");
+	});
+
+	it("does not confuse /tx with the thread prefix", () => {
+		expect(parseUnifiedQuery("/tx ice").kind).toBe("notes");
+	});
+
+	it("handles empty query", () => {
+		expect(parseUnifiedQuery("")).toEqual({
+			kind: "notes",
+			text: "",
+			showTagPopup: false,
+		});
+	});
+});
 
 describe("filterResultsByScore", () => {
 	it("filters results by minimum score", () => {
