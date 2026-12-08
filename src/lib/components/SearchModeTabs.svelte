@@ -17,9 +17,9 @@
   } = $props();
 
   const tabs: { mode: SearchMode; labelKey: string }[] = [
-    { mode: 'notes', labelKey: 'search.notes' },
-    { mode: 'threads', labelKey: 'search.threads' },
-    { mode: 'tags', labelKey: 'search.tags' },
+    { mode: 'notes', labelKey: 'search.tab.notes' },
+    { mode: 'threads', labelKey: 'search.tab.threads' },
+    { mode: 'tags', labelKey: 'search.tab.tags' },
     { mode: 'unified', labelKey: 'search.unified' },
   ];
 </script>
