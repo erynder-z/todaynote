@@ -5,7 +5,6 @@
    */
   import type {
     SearchResult,
-    TagSearchResult,
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
   import type { SearchResultsContainerProps } from '#lib/interfaces/ui.ts';
@@ -24,7 +23,6 @@
     masonryLayout = $bindable(null),
     onSelectNote,
     onSelectThread,
-    onSelectTag,
   }: SearchResultsContainerProps = $props();
 </script>
 
@@ -36,20 +34,12 @@
   <NoteResultItem {result} {query} variant="masonry" />
 {/snippet}
 
-{#snippet threadTagListSnippet(item: ThreadSearchResult | TagSearchResult)}
-  <ThreadTagResultItem
-    {item}
-    mode={searchMode as 'threads' | 'tags'}
-    variant="list"
-  />
+{#snippet threadListSnippet(item: ThreadSearchResult)}
+  <ThreadTagResultItem {item} variant="list" />
 {/snippet}
 
-{#snippet threadTagMasonrySnippet(item: ThreadSearchResult | TagSearchResult)}
-  <ThreadTagResultItem
-    {item}
-    mode={searchMode as 'threads' | 'tags'}
-    variant="masonry"
-  />
+{#snippet threadMasonrySnippet(item: ThreadSearchResult)}
+  <ThreadTagResultItem {item} variant="masonry" />
 {/snippet}
 
 <div class="results-scroll">
@@ -73,23 +63,17 @@
   {:else if settings.notesListLayout === 'masonry'}
     <MasonryLayout
       bind:this={masonryLayout}
-      items={results as (ThreadSearchResult | TagSearchResult)[]}
+      items={results as ThreadSearchResult[]}
       {nav}
-      onSelect={(item) =>
-        searchMode === 'threads'
-          ? onSelectThread(item as ThreadSearchResult)
-          : onSelectTag(item as TagSearchResult)}
-      itemSnippet={threadTagMasonrySnippet}
+      onSelect={onSelectThread}
+      itemSnippet={threadMasonrySnippet}
     />
   {:else}
     <ListLayout
-      items={results as (ThreadSearchResult | TagSearchResult)[]}
+      items={results as ThreadSearchResult[]}
       {nav}
-      onSelect={(item) =>
-        searchMode === 'threads'
-          ? onSelectThread(item as ThreadSearchResult)
-          : onSelectTag(item as TagSearchResult)}
-      itemSnippet={threadTagListSnippet}
+      onSelect={onSelectThread}
+      itemSnippet={threadListSnippet}
     />
   {/if}
 </div>

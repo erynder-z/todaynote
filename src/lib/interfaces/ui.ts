@@ -5,7 +5,6 @@ import type { ModalSize, ToastType } from "../types/ui.ts";
 import type { ShortcutConfig } from "./input.ts";
 import type {
 	SearchResult,
-	TagSearchResult,
 	ThreadAggregationItem,
 	ThreadSearchResult,
 } from "./notes";
@@ -26,15 +25,14 @@ export interface SearchInputProps {
 }
 
 export interface SearchResultsContainerProps {
-	results: SearchResult[] | ThreadSearchResult[] | TagSearchResult[];
-	searchMode: "notes" | "threads" | "tags";
+	results: SearchResult[] | ThreadSearchResult[];
+	searchMode: "notes" | "threads";
 	selectedTag: string | null;
 	query: string;
 	nav: ListNavigator;
 	masonryLayout: { handleKey: (e: KeyboardEvent) => boolean } | null;
 	onSelectNote: (result: SearchResult) => Promise<void>;
 	onSelectThread: (thread: ThreadSearchResult) => Promise<void>;
-	onSelectTag: (tag: TagSearchResult) => void;
 }
 
 export interface SearchStatusViewProps {
@@ -73,9 +71,9 @@ export interface ModalProps {
 }
 
 export interface SearchSidebarProps {
-	searchMode: "notes" | "threads" | "tags";
+	searchMode: "everything" | "threads";
 	selectedTag: string | null;
-	onModeChange: (mode: "notes" | "threads" | "tags") => void;
+	onModeChange: (mode: "everything" | "threads") => void;
 }
 
 export interface ToastProps {
@@ -101,8 +99,7 @@ export interface NoteResultItemProps {
 }
 
 export interface ThreadTagResultItemProps {
-	item: ThreadSearchResult | TagSearchResult;
-	mode: "threads" | "tags";
+	item: ThreadSearchResult;
 	variant: "list" | "masonry";
 }
 

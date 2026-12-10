@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Floating tag selector dropdown, anchored below the search input while
-   * the unified query is exactly #. Keyboard-driven: the parent routes
+   * the query is exactly #. Keyboard-driven: the parent routes
    * ArrowUp/ArrowDown/Enter/Escape here via the highlighted index.
    */
   import { t } from '#lib';

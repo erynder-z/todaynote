@@ -3,4 +3,4 @@ export type SelectionFloatingAnchorInstance = {
 	show: () => void;
 };
 
-export type SearchMode = "notes" | "threads" | "tags" | "unified";
+export type SearchMode = "everything" | "threads";

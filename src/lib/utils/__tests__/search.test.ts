@@ -17,7 +17,7 @@ import {
 	filterResultsByFilename,
 	filterResultsByScore,
 	limitResults,
-	parseUnifiedQuery,
+	parseEverythingQuery,
 	processSearchResults,
 	processSearchResultsClient,
 	sortSearchResults,
@@ -63,9 +63,9 @@ const mockResults: SearchResult[] = [
 	},
 ];
 
-describe("parseUnifiedQuery", () => {
+describe("parseEverythingQuery", () => {
 	it("treats plain text as a full note search", () => {
-		expect(parseUnifiedQuery("cocoa")).toEqual({
+		expect(parseEverythingQuery("cocoa")).toEqual({
 			kind: "notes",
 			text: "cocoa",
 			showTagPopup: false,
@@ -73,7 +73,7 @@ describe("parseUnifiedQuery", () => {
 	});
 
 	it("parses /t as a thread search", () => {
-		expect(parseUnifiedQuery("/t ice")).toEqual({
+		expect(parseEverythingQuery("/t ice")).toEqual({
 			kind: "threads",
 			text: "ice",
 			showTagPopup: false,
@@ -81,7 +81,7 @@ describe("parseUnifiedQuery", () => {
 	});
 
 	it("parses bare /t as a thread search with empty text", () => {
-		expect(parseUnifiedQuery("/t")).toEqual({
+		expect(parseEverythingQuery("/t")).toEqual({
 			kind: "threads",
 			text: "",
 			showTagPopup: false,
@@ -89,7 +89,7 @@ describe("parseUnifiedQuery", () => {
 	});
 
 	it("parses # as a tag filter with popup", () => {
-		expect(parseUnifiedQuery("# cocoa")).toEqual({
+		expect(parseEverythingQuery("# cocoa")).toEqual({
 			kind: "tagFilter",
 			text: "cocoa",
 			showTagPopup: true,
@@ -97,7 +97,7 @@ describe("parseUnifiedQuery", () => {
 	});
 
 	it("parses bare # as tag filter with popup and empty text", () => {
-		expect(parseUnifiedQuery("#")).toEqual({
+		expect(parseEverythingQuery("#")).toEqual({
 			kind: "tagFilter",
 			text: "",
 			showTagPopup: true,
@@ -105,16 +105,16 @@ describe("parseUnifiedQuery", () => {
 	});
 
 	it("does not treat / inside text as a prefix", () => {
-		expect(parseUnifiedQuery("cocoa/today").kind).toBe("notes");
-		expect(parseUnifiedQuery("a /t b").kind).toBe("notes");
+		expect(parseEverythingQuery("cocoa/today").kind).toBe("notes");
+		expect(parseEverythingQuery("a /t b").kind).toBe("notes");
 	});
 
 	it("does not confuse /tx with the thread prefix", () => {
-		expect(parseUnifiedQuery("/tx ice").kind).toBe("notes");
+		expect(parseEverythingQuery("/tx ice").kind).toBe("notes");
 	});
 
 	it("handles empty query", () => {
-		expect(parseUnifiedQuery("")).toEqual({
+		expect(parseEverythingQuery("")).toEqual({
 			kind: "notes",
 			text: "",
 			showTagPopup: false,

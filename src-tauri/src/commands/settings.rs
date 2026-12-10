@@ -289,7 +289,7 @@ mod tests {
 
         assert_eq!(config.locale, "en");
         assert_eq!(config.theme, "lobby");
-        assert_eq!(config.search_mode, "notes");
+        assert_eq!(config.search_mode, "everything");
         assert!(config.search_is_fuzzy);
         assert!(config.sidebar_open);
         assert_eq!(config.control_center_width, 22.0);
@@ -461,7 +461,7 @@ mod tests {
         );
         assert_eq!(config.locale, original_locale, "locale should be preserved");
         assert_eq!(config.theme, "lobby", "theme should be reset to default");
-        assert_eq!(config.search_mode, "notes", "search_mode should be reset");
+        assert_eq!(config.search_mode, "everything", "search_mode should be reset");
     }
 
     #[test]
@@ -522,7 +522,7 @@ mod tests {
         config.use_custom_font = default_config.use_custom_font;
 
         assert_eq!(config.theme, "lobby");
-        assert_eq!(config.search_mode, "notes");
+        assert_eq!(config.search_mode, "everything");
         assert!(config.search_is_fuzzy);
         assert!(config.sidebar_open);
         assert_eq!(config.control_center_width, 22.0);

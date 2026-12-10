@@ -418,7 +418,7 @@ impl Default for AppConfig {
             remember_app_layout: true,
             notes_list_layout: "masonry".to_string(),
             remember_settings: true,
-            search_mode: "notes".to_string(),
+            search_mode: "everything".to_string(),
             search_is_fuzzy: true,
             search_selected_tag: None,
             sidebar_open: true,

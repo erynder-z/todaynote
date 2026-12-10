@@ -105,7 +105,7 @@ export class AppInitializer {
 			settings.useCustomFont = state.useCustomFont || false;
 		} else {
 			// Use default values for component settings
-			settings.searchMode = "notes";
+			settings.searchMode = "everything";
 			settings.searchIsFuzzy = true;
 			settings.searchSelectedTag = null;
 			settings.sidebarOpen = true;

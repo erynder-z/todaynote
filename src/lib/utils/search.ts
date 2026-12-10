@@ -4,15 +4,15 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { SearchResult } from "#lib/interfaces/notes.ts";
-import type { UnifiedQuery } from "#lib/interfaces/search.ts";
+import type { EverythingQuery } from "#lib/interfaces/search.ts";
 
 /**
- * Parses a unified-mode query into its intent:
+ * Parses an "everything"-mode query into its intent:
  * - "/t ..." searches threads, "#" opens the tag filter popup and
  *   searches notes (optionally tag-filtered), anything else searches
  *   full note content.
  */
-export const parseUnifiedQuery = (query: string): UnifiedQuery => {
+export const parseEverythingQuery = (query: string): EverythingQuery => {
 	if (/^\/t(\s|$)/.test(query))
 		return {
 			kind: "threads",

@@ -10,7 +10,7 @@
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
   import { notesService } from '#lib/utils/notes.ts';
-  import { parseUnifiedQuery } from '#lib/utils/search.ts';
+  import { parseEverythingQuery } from '#lib/utils/search.ts';
   import { ListNavigator } from '../stores/listNav.svelte.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
@@ -25,13 +25,11 @@
   import TagFilterPopup from './TagFilterPopup.svelte';
 
   let query = $state('');
-  let results = $state<
-    SearchResult[] | ThreadSearchResult[] | TagSearchResult[]
-  >([]);
+  let results = $state<SearchResult[] | ThreadSearchResult[]>([]);
   let isSearching = $state(false);
   let searchId = 0;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let unifiedTag = $state<string | null>(null);
+  let everythingTag = $state<string | null>(null);
   let tagPopupItems = $state<TagSearchResult[]>([]);
   let resultMode = $state<'notes' | 'threads'>('notes');
   /** Highlighted tag in the popup (keyboard navigation). */
@@ -39,25 +37,20 @@
 
   /** Whether the # tag popup is currently open. */
   const popupOpen = $derived(
-    settings.searchMode === 'unified' && parseUnifiedQuery(query).showTagPopup,
+    settings.searchMode === 'everything' && parseEverythingQuery(query).showTagPopup,
   );
 
-  /** Result type used for rendering/selection: unified mode delegates to resultMode. */
+  /** Result type used for rendering/selection: "everything" mode delegates to resultMode. */
   const effectiveMode = () =>
-    settings.searchMode === 'unified' ? resultMode : settings.searchMode;
+    settings.searchMode === 'everything' ? resultMode : settings.searchMode;
 
   const nav = new ListNavigator(
     () => results.length,
     (i) => {
-      const mode = effectiveMode();
-      if (mode === 'notes') {
-        selectResult(results[i] as SearchResult);
-      } else if (mode === 'threads') {
+      if (effectiveMode() === 'threads') {
         selectThread(results[i] as ThreadSearchResult);
-      } else if (settings.searchSelectedTag) {
-        selectResult(results[i] as SearchResult);
       } else {
-        selectTag(results[i] as TagSearchResult);
+        selectResult(results[i] as SearchResult);
       }
     },
   );
@@ -75,22 +68,13 @@
       settings.setSearchIsFuzzy(!settings.searchIsFuzzy);
     },
     toggleSearchMode: () => {
-      setSearchMode(
-        settings.searchMode === 'notes'
-          ? 'threads'
-          : settings.searchMode === 'threads'
-            ? 'tags'
-            : settings.searchMode === 'tags'
-              ? 'unified'
-              : 'notes',
-      );
+      setSearchMode(settings.searchMode === 'everything' ? 'threads' : 'everything');
     },
   });
 
-  const setSearchMode = (mode: 'notes' | 'threads' | 'tags' | 'unified') => {
+  const setSearchMode = (mode: 'everything' | 'threads') => {
     settings.setSearchMode(mode);
-    settings.setSearchSelectedTag(null);
-    unifiedTag = null;
+    everythingTag = null;
     query = '';
     results = [];
     performSearch();
@@ -105,8 +89,8 @@
 
     if (
       !query.trim() &&
-      (settings.searchMode === 'notes' || settings.searchMode === 'unified') &&
-      !settings.searchSelectedTag
+      settings.searchMode === 'everything' &&
+      !everythingTag
     ) {
       results = [];
       tagPopupItems = [];
@@ -117,34 +101,24 @@
 
     isSearching = true;
     try {
-      const { searchMode, searchIsFuzzy, searchSelectedTag } = settings;
+      const { searchMode, searchIsFuzzy } = settings;
 
-      const parsed = searchMode === 'unified' ? parseUnifiedQuery(query) : null;
+      const parsed = searchMode === 'everything' ? parseEverythingQuery(query) : null;
 
       const searchActions = {
-        notes: () => notesService.searchNotes(query, searchIsFuzzy),
         threads: () => notesService.searchThreads(query, searchIsFuzzy),
-        tags: () =>
-          searchSelectedTag
-            ? notesService.searchNotesByTag(
-                searchSelectedTag,
-                query,
-                searchIsFuzzy,
-              )
-            : notesService.searchTags(query, searchIsFuzzy),
-        unified: async () => {
+        everything: async () => {
           if (!parsed) return notesService.searchNotes(query, searchIsFuzzy);
           if (parsed.kind === 'threads')
             return notesService.searchThreads(parsed.text, searchIsFuzzy);
-          if (parsed.kind === 'tagFilter') {
+          if (parsed.kind === 'tagFilter')
             tagPopupItems = await notesService.searchTags('', searchIsFuzzy);
-            if (unifiedTag)
-              return notesService.searchNotesByTag(
-                unifiedTag,
-                parsed.text,
-                searchIsFuzzy,
-              );
-          }
+          if (everythingTag)
+            return notesService.searchNotesByTag(
+              everythingTag,
+              parsed.text,
+              searchIsFuzzy,
+            );
           return notesService.searchNotes(parsed.text, searchIsFuzzy);
         },
       };
@@ -171,13 +145,13 @@
 
   /**
    * Handles input changes with debouncing.
-   * In unified mode, typing past the # trigger dismisses the tag popup
+   * In "everything" mode, typing past the # trigger dismisses the tag popup
    * and strips the # prefix, so the popup forces a select-or-dismiss
    * choice instead of lingering in the query.
    */
   const onInput = () => {
     if (
-      settings.searchMode === 'unified' &&
+      settings.searchMode === 'everything' &&
       query.length > 1 &&
       query.startsWith('#')
     ) {
@@ -219,33 +193,12 @@
   };
 
   /**
-   * Activates drill-down view for a specific tag.
-   */
-  const selectTag = (tag: TagSearchResult) => {
-    if (!tag) return;
-    settings.setSearchSelectedTag(tag.name);
-    query = '';
-    results = [];
-    performSearch();
-  };
-
-  /**
-   * Clears the current tag filter and returns to the full tag list.
-   */
-  const clearTagFilter = () => {
-    settings.setSearchSelectedTag(null);
-    query = '';
-    results = [];
-    performSearch();
-  };
-
-  /**
    * Applies a tag picked from the # popup and strips the # prefix:
    * the tag becomes a chip, the remaining text stays as the note query.
    */
   const selectTagFromPopup = (tag: TagSearchResult) => {
-    unifiedTag = tag.name;
-    query = parseUnifiedQuery(query).text;
+    everythingTag = tag.name;
+    query = parseEverythingQuery(query).text;
     performSearch();
   };
 
@@ -254,8 +207,8 @@
    * prefix from the query.
    */
   const closeTagPopup = () => {
-    const parsed = parseUnifiedQuery(query);
-    if (settings.searchMode === 'unified' && parsed.showTagPopup) {
+    const parsed = parseEverythingQuery(query);
+    if (settings.searchMode === 'everything' && parsed.showTagPopup) {
       query = parsed.text;
       performSearch();
     }
@@ -316,7 +269,7 @@
 
   // Initial search for non-notes modes to populate browser views
   $effect(() => {
-    if (settings.searchMode !== 'notes' && query === '') {
+    if (settings.searchMode === 'threads' && query === '') {
       performSearch();
     }
   });
@@ -331,17 +284,11 @@
           bind:query
           isFuzzy={settings.searchIsFuzzy}
           searchMode={settings.searchMode}
-          selectedTag={settings.searchMode === 'unified'
-            ? unifiedTag
-            : settings.searchSelectedTag}
+          selectedTag={everythingTag}
           {onInput}
           onClearTag={() => {
-            if (settings.searchMode === 'unified') {
-              unifiedTag = null;
-              performSearch();
-            } else {
-              clearTagFilter();
-            }
+            everythingTag = null;
+            performSearch();
           }}
           onClearQuery={() => {
             query = '';
@@ -354,7 +301,7 @@
         {#if popupOpen}
           <TagFilterPopup
             tags={tagPopupItems}
-            activeTag={unifiedTag}
+            activeTag={everythingTag}
             highlighted={popupIndex}
             onNavigate={(i) => (popupIndex = i)}
             onSelect={selectTagFromPopup}
@@ -365,7 +312,6 @@
 
       <SearchModeTabs
         searchMode={settings.searchMode}
-        selectedTag={settings.searchSelectedTag}
         onModeChange={setSearchMode}
       />
 
@@ -373,25 +319,20 @@
         {#if results.length > 0}
           <SearchResultsContainer
             {results}
-            searchMode={effectiveMode() as 'notes' | 'threads' | 'tags'}
-            selectedTag={settings.searchMode === 'unified'
-              ? unifiedTag
-              : settings.searchSelectedTag}
+            searchMode={effectiveMode()}
+            selectedTag={everythingTag}
             {query}
             {nav}
             bind:masonryLayout
             onSelectNote={selectResult}
             onSelectThread={selectThread}
-            onSelectTag={selectTag}
           />
         {:else}
           <SearchStatusView
             {isSearching}
             hasResults={results.length > 0}
             {query}
-            selectedTag={settings.searchMode === 'unified'
-              ? unifiedTag
-              : settings.searchSelectedTag}
+            selectedTag={everythingTag}
           />
         {/if}
       </div>

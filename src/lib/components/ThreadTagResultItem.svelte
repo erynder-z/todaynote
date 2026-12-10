@@ -1,24 +1,19 @@
 <script lang="ts">
   /**
-   * A single thread/tag search result, rendered as a row (list layout)
-   * or a card (masonry layout). Threads show an IdentIcon, tags render
-   * as a pill.
+   * A single thread search result, rendered as a row (list layout)
+   * or a card (masonry layout) with an IdentIcon.
    */
   import type { ThreadTagResultItemProps } from '#lib/interfaces/ui.ts';
   import { t } from '../utils/i18n.ts';
   import IdentIcon from './IdentIcon.svelte';
 
-  let { item, mode, variant }: ThreadTagResultItemProps = $props();
+  let { item, variant }: ThreadTagResultItemProps = $props();
 
   const countLabel = $derived(
     $t(
-      mode === 'threads'
-        ? item.noteCount === 1
-          ? 'search.thread_count_single'
-          : 'search.thread_count_multiple'
-        : item.noteCount === 1
-          ? 'search.note_count_single'
-          : 'search.note_count_multiple',
+      item.noteCount === 1
+        ? 'search.thread_count_single'
+        : 'search.thread_count_multiple',
       { count: item.noteCount },
     ),
   );
@@ -26,22 +21,18 @@
 
 {#if variant === 'list'}
   <div class="list-thread-tag-item">
-    {#if mode === 'threads'}
-      <div class="item-icon">
-        <IdentIcon title={item.name} size={2} />
-      </div>
-    {/if}
-    <span class="item-name" class:tag-pill={mode === 'tags'}>{item.name}</span>
+    <div class="item-icon">
+      <IdentIcon title={item.name} size={2} />
+    </div>
+    <span class="item-name">{item.name}</span>
     <span class="item-count">{countLabel}</span>
   </div>
 {:else}
-  <div class="masonry-thread-tag-item" class:tag-item={mode === 'tags'}>
+  <div class="masonry-thread-tag-item">
     <div class="card-icon">
-      {#if mode === 'threads'}
-        <IdentIcon title={item.name} size={2.5} />
-      {/if}
+      <IdentIcon title={item.name} size={2.5} />
     </div>
-    <span class="item-name" class:tag-pill={mode === 'tags'}>{item.name}</span>
+    <span class="item-name">{item.name}</span>
     <div class="item-count">{countLabel}</div>
   </div>
 {/if}
@@ -98,20 +89,5 @@
     font-size: 0.75rem;
     color: var(--text-muted);
     font-family: var(--font-mono);
-  }
-
-  .item-name.tag-pill {
-    font-size: 0.9rem;
-    padding: 0.3rem 0.8rem;
-    background-color: color-mix(in srgb, var(--accent), transparent 85%);
-    color: var(--accent);
-    border-radius: 1rem;
-    font-weight: 500;
-    display: inline-block;
-    white-space: nowrap;
-    max-width: 12rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: middle;
   }
 </style>

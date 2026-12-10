@@ -24,14 +24,10 @@
     if (selectedTag) return $t('search.start_typing');
 
     switch (searchMode) {
-      case 'notes':
-        return $t('search.start_typing_notes');
       case 'threads':
         return $t('search.start_typing_threads');
-      case 'tags':
-        return $t('search.start_typing_tags');
-      case 'unified':
-        return $t('search.start_typing_unified');
+      case 'everything':
+        return $t('search.start_typing_everything');
       default:
         return $t('search.start_typing');
     }

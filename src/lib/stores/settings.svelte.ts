@@ -17,7 +17,7 @@ export class SettingsStore {
 	rememberAppLayout = $state(true);
 	notesListLayout = $state<"list" | "masonry">("list");
 	rememberSettings = $state(true);
-	searchMode = $state<"notes" | "threads" | "tags" | "unified">("notes");
+	searchMode = $state<"everything" | "threads">("everything");
 	searchIsFuzzy = $state(true);
 	searchSelectedTag = $state<string | null>(null);
 	sidebarOpen = $state(true);
@@ -137,9 +137,7 @@ export class SettingsStore {
 	/**
 	 * Granular setter for search mode that handles conditional persistence.
 	 */
-	async setSearchMode(
-		mode: "notes" | "threads" | "tags" | "unified",
-	): Promise<boolean> {
+	async setSearchMode(mode: "everything" | "threads"): Promise<boolean> {
 		if (this.rememberSettings) return await this.save({ searchMode: mode });
 
 		this.searchMode = mode;

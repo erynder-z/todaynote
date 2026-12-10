@@ -1,26 +1,22 @@
 <script lang="ts">
   /**
-   * Segmented control for switching the search mode (notes, threads,
-   * tags). Replaces the old sidebar as a compact tab row.
+   * Segmented control for switching the search mode (everything, threads).
+   * Replaces the old sidebar as a compact tab row.
    */
   import { t } from '#lib';
   import type { SearchMode } from '#lib/types/other.ts';
 
   let {
     searchMode,
-    selectedTag,
     onModeChange,
   }: {
     searchMode: SearchMode;
-    selectedTag: string | null;
     onModeChange: (mode: SearchMode) => void;
   } = $props();
 
   const tabs: { mode: SearchMode; labelKey: string }[] = [
-    { mode: 'notes', labelKey: 'search.tab.notes' },
+    { mode: 'everything', labelKey: 'search.everything' },
     { mode: 'threads', labelKey: 'search.tab.threads' },
-    { mode: 'tags', labelKey: 'search.tab.tags' },
-    { mode: 'unified', labelKey: 'search.unified' },
   ];
 </script>
 
@@ -28,8 +24,7 @@
   {#each tabs as tab}
     <button
       class="tab"
-      class:active={(searchMode === tab.mode && !selectedTag) ||
-        (tab.mode === 'tags' && selectedTag !== null)}
+      class:active={searchMode === tab.mode}
       onclick={() => onModeChange(tab.mode)}
     >
       {$t(tab.labelKey)}
