@@ -29,7 +29,7 @@
   let isSearching = $state(false);
   let searchId = 0;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let everythingTag = $state<string | null>(null);
+  let everythingTags = $state<string[]>([]);
   let tagPopupItems = $state<TagSearchResult[]>([]);
   let resultMode = $state<'notes' | 'threads'>('notes');
   /** Highlighted tag in the popup (keyboard navigation). */
@@ -37,7 +37,8 @@
 
   /** Whether the # tag popup is currently open. */
   const popupOpen = $derived(
-    settings.searchMode === 'everything' && parseEverythingQuery(query).showTagPopup,
+    settings.searchMode === 'everything' &&
+      parseEverythingQuery(query).showTagPopup,
   );
 
   /** Result type used for rendering/selection: "everything" mode delegates to resultMode. */
@@ -68,13 +69,15 @@
       settings.setSearchIsFuzzy(!settings.searchIsFuzzy);
     },
     toggleSearchMode: () => {
-      setSearchMode(settings.searchMode === 'everything' ? 'threads' : 'everything');
+      setSearchMode(
+        settings.searchMode === 'everything' ? 'threads' : 'everything',
+      );
     },
   });
 
   const setSearchMode = (mode: 'everything' | 'threads') => {
     settings.setSearchMode(mode);
-    everythingTag = null;
+    everythingTags = [];
     query = '';
     results = [];
     performSearch();
@@ -90,7 +93,7 @@
     if (
       !query.trim() &&
       settings.searchMode === 'everything' &&
-      !everythingTag
+      everythingTags.length === 0
     ) {
       results = [];
       tagPopupItems = [];
@@ -103,7 +106,8 @@
     try {
       const { searchMode, searchIsFuzzy } = settings;
 
-      const parsed = searchMode === 'everything' ? parseEverythingQuery(query) : null;
+      const parsed =
+        searchMode === 'everything' ? parseEverythingQuery(query) : null;
 
       const searchActions = {
         threads: () => notesService.searchThreads(query, searchIsFuzzy),
@@ -113,9 +117,9 @@
             return notesService.searchThreads(parsed.text, searchIsFuzzy);
           if (parsed.kind === 'tagFilter')
             tagPopupItems = await notesService.searchTags('', searchIsFuzzy);
-          if (everythingTag)
-            return notesService.searchNotesByTag(
-              everythingTag,
+          if (everythingTags.length > 0)
+            return notesService.searchNotesByTags(
+              everythingTags,
               parsed.text,
               searchIsFuzzy,
             );
@@ -193,11 +197,14 @@
   };
 
   /**
-   * Applies a tag picked from the # popup and strips the # prefix:
-   * the tag becomes a chip, the remaining text stays as the note query.
+   * Toggles a tag picked from the # popup: adds it to the active tag
+   * chips, or removes it when it was already selected. The # prefix is
+   * stripped from the query, closing the popup.
    */
   const selectTagFromPopup = (tag: TagSearchResult) => {
-    everythingTag = tag.name;
+    everythingTags = everythingTags.includes(tag.name)
+      ? everythingTags.filter((t) => t !== tag.name)
+      : [...everythingTags, tag.name];
     query = parseEverythingQuery(query).text;
     performSearch();
   };
@@ -284,10 +291,10 @@
           bind:query
           isFuzzy={settings.searchIsFuzzy}
           searchMode={settings.searchMode}
-          selectedTag={everythingTag}
+          selectedTags={everythingTags}
           {onInput}
-          onClearTag={() => {
-            everythingTag = null;
+          onRemoveTag={(tag) => {
+            everythingTags = everythingTags.filter((t) => t !== tag);
             performSearch();
           }}
           onClearQuery={() => {
@@ -301,7 +308,7 @@
         {#if popupOpen}
           <TagFilterPopup
             tags={tagPopupItems}
-            activeTag={everythingTag}
+            activeTags={everythingTags}
             highlighted={popupIndex}
             onNavigate={(i) => (popupIndex = i)}
             onSelect={selectTagFromPopup}
@@ -320,7 +327,7 @@
           <SearchResultsContainer
             {results}
             searchMode={effectiveMode()}
-            selectedTag={everythingTag}
+            selectedTags={everythingTags}
             {query}
             {nav}
             bind:masonryLayout
@@ -332,7 +339,7 @@
             {isSearching}
             hasResults={results.length > 0}
             {query}
-            selectedTag={everythingTag}
+            selectedTags={everythingTags}
           />
         {/if}
       </div>

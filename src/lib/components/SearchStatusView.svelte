@@ -5,15 +5,20 @@
   import { settings, t } from '#lib';
   import type { SearchStatusViewProps } from '#lib/interfaces/ui.ts';
 
-  let { isSearching, hasResults, query, selectedTag }: SearchStatusViewProps =
+  let { isSearching, hasResults, query, selectedTags }: SearchStatusViewProps =
     $props();
 
   let showLoading = $derived(isSearching && !hasResults);
   let showNoResults = $derived(
-    !isSearching && (query.trim().length > 0 || selectedTag) && !hasResults,
+    !isSearching &&
+      (query.trim().length > 0 || selectedTags.length > 0) &&
+      !hasResults,
   );
   let showEmpty = $derived(
-    !isSearching && query.trim().length === 0 && !selectedTag && !hasResults,
+    !isSearching &&
+      query.trim().length === 0 &&
+      selectedTags.length === 0 &&
+      !hasResults,
   );
 </script>
 

@@ -291,5 +291,5 @@
 	"pinned_threads.empty": "No pinned threads",
 	"search.everything": "Everything",
 	"search.start_typing_everything": "Search notes... (/t threads, # tag filter)",
-	"search.tag_popup_hint": "Pick a tag to filter notes"
+	"search.tag_popup_hint": "Pick one or more tags to filter notes"
 }

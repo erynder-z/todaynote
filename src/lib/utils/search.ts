@@ -29,6 +29,21 @@ export const parseEverythingQuery = (query: string): EverythingQuery => {
 };
 
 /**
+ * Intersects multiple search result lists by filename.
+ * keeps the entries of the first list whose filename also appears in every
+ * other list. Used to combine per-tag searches into a multi-tag filter.
+ */
+export const intersectSearchResults = (
+	lists: SearchResult[][],
+): SearchResult[] => {
+	if (lists.length === 0) return [];
+	const [first, ...rest] = lists;
+	if (rest.length === 0) return first;
+	const others = rest.map((list) => new Set(list.map((r) => r.filename)));
+	return first.filter((r) => others.every((set) => set.has(r.filename)));
+};
+
+/**
  * Processes search results using backend filtering and sorting.
  */
 export const processSearchResults = async (

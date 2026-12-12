@@ -8,7 +8,7 @@ import type {
 	ThreadAggregationResult,
 	ThreadSearchResult,
 } from "#lib/interfaces/notes.ts";
-import { processSearchResults } from "./search.ts";
+import { intersectSearchResults, processSearchResults } from "./search.ts";
 
 /**
  * Service class for all note-related operations including search, reading, saving,
@@ -107,6 +107,23 @@ export class NotesService {
 			console.error(`Error searching notes by tag ${tag}:`, error);
 			return [];
 		}
+	}
+
+	/**
+	 * Finds all notes that contain every one of the given tags,
+	 * optionally filtered by a query. Falls back to a plain full-text
+	 * search when no tags are given.
+	 */
+	async searchNotesByTags(
+		tags: string[],
+		query = "",
+		isFuzzy = false,
+	): Promise<SearchResult[]> {
+		if (tags.length === 0) return this.searchNotes(query, isFuzzy);
+		const lists = await Promise.all(
+			tags.map((tag) => this.searchNotesByTag(tag, query, isFuzzy)),
+		);
+		return intersectSearchResults(lists);
 	}
 
 	/**

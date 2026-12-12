@@ -9,19 +9,19 @@
     query = $bindable(),
     isFuzzy = $bindable(),
     searchMode,
-    selectedTag,
+    selectedTags,
     onInput,
-    onClearTag,
+    onRemoveTag,
     onClearQuery,
     onToggleFuzzy,
   }: SearchInputProps = $props();
 
   /**
-   * Returns the appropriate placeholder text based on search mode and selected tag
+   * Returns the appropriate placeholder text based on search mode and selected tags
    */
   const getPlaceholderText = () => {
-    // Handle special case: if a tag is selected, always use general typing placeholder
-    if (selectedTag) return $t('search.start_typing');
+    // Handle special case: if any tag is selected, always use general typing placeholder
+    if (selectedTags.length > 0) return $t('search.start_typing');
 
     switch (searchMode) {
       case 'threads':
@@ -50,12 +50,12 @@
       </svg>
     </div>
 
-    {#if selectedTag}
-      <button class="tag-breadcrumb" onclick={onClearTag}>
-        #{selectedTag}
+    {#each selectedTags as tag (tag)}
+      <button class="tag-breadcrumb" onclick={() => onRemoveTag(tag)}>
+        #{tag}
         <span class="clear">×</span>
       </button>
-    {/if}
+    {/each}
 
     <!-- svelte-ignore a11y_autofocus -->
     <input
@@ -96,11 +96,12 @@
     position: relative;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.75rem;
     background-color: color-mix(in srgb, var(--accent), transparent 95%);
     border-radius: 0.5rem;
     padding: 0 1rem;
-    height: 3rem;
+    min-height: 3rem;
     transition:
       background-color 0.2s cubic-bezier(0.2, 0, 0, 1),
       box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
@@ -188,6 +189,7 @@
   .tag-breadcrumb {
     display: flex;
     align-items: center;
+    flex-shrink: 0;
     gap: 0.4rem;
     background-color: var(--accent);
     color: var(--accent-text);

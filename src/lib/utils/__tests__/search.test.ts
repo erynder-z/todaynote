@@ -16,6 +16,7 @@ import type { SearchResult } from "#lib/interfaces/notes.ts";
 import {
 	filterResultsByFilename,
 	filterResultsByScore,
+	intersectSearchResults,
 	limitResults,
 	parseEverythingQuery,
 	processSearchResults,
@@ -119,6 +120,58 @@ describe("parseEverythingQuery", () => {
 			text: "",
 			showTagPopup: false,
 		});
+	});
+});
+
+describe("intersectSearchResults", () => {
+	const byName = (names: string[]) =>
+		mockResults.filter((r) => names.includes(r.filename));
+
+	it("returns an empty array for no lists", () => {
+		expect(intersectSearchResults([])).toEqual([]);
+	});
+
+	it("returns the list itself when only one list is given", () => {
+		const list = byName(["2024-01-15_test.md", "2024-01-10_another.md"]);
+		expect(intersectSearchResults([list])).toEqual(list);
+	});
+
+	it("keeps only filenames present in every list", () => {
+		const a = byName(["2024-01-15_test.md", "2024-01-10_another.md"]);
+		const b = byName(["2024-01-10_another.md", "2024-01-20_recent.md"]);
+		const result = intersectSearchResults([a, b]);
+		expect(result).toHaveLength(1);
+		expect(result[0].filename).toBe("2024-01-10_another.md");
+	});
+
+	it("returns an empty array when the lists do not overlap", () => {
+		const a = byName(["2024-01-15_test.md"]);
+		const b = byName(["2024-01-05_old.md"]);
+		expect(intersectSearchResults([a, b])).toEqual([]);
+	});
+
+	it("intersects three or more lists", () => {
+		const a = byName([
+			"2024-01-15_test.md",
+			"2024-01-10_another.md",
+			"2024-01-20_recent.md",
+		]);
+		const b = byName(["2024-01-10_another.md", "2024-01-20_recent.md"]);
+		const c = byName(["2024-01-20_recent.md"]);
+		const result = intersectSearchResults([a, b, c]);
+		expect(result.map((r) => r.filename)).toEqual(["2024-01-20_recent.md"]);
+	});
+
+	it("keeps all entries of the first list for a shared filename (line matches)", () => {
+		const first = [
+			{ ...mockResults[0], lineNumber: 3 },
+			{ ...mockResults[0], lineNumber: 7 },
+			{ ...mockResults[1] },
+		];
+		const second = [mockResults[0]];
+		const result = intersectSearchResults([first, second]);
+		expect(result).toHaveLength(2);
+		expect(result.map((r) => r.lineNumber)).toEqual([3, 7]);
 	});
 });
 

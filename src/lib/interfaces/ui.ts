@@ -17,9 +17,9 @@ export interface SearchInputProps {
 	query: string;
 	isFuzzy: boolean;
 	searchMode: string;
-	selectedTag: string | null;
+	selectedTags: string[];
 	onInput: () => void;
-	onClearTag: () => void;
+	onRemoveTag: (tag: string) => void;
 	onClearQuery: () => void;
 	onToggleFuzzy?: () => void;
 }
@@ -27,7 +27,7 @@ export interface SearchInputProps {
 export interface SearchResultsContainerProps {
 	results: SearchResult[] | ThreadSearchResult[];
 	searchMode: "notes" | "threads";
-	selectedTag: string | null;
+	selectedTags: string[];
 	query: string;
 	nav: ListNavigator;
 	masonryLayout: { handleKey: (e: KeyboardEvent) => boolean } | null;
@@ -39,7 +39,7 @@ export interface SearchStatusViewProps {
 	isSearching: boolean;
 	hasResults: boolean;
 	query: string;
-	selectedTag: string | null;
+	selectedTags: string[];
 }
 
 export interface IdentIconProps {
@@ -68,12 +68,6 @@ export interface ModalProps {
 	children: Snippet;
 	size?: ModalSize;
 	showLayoutToggle?: boolean;
-}
-
-export interface SearchSidebarProps {
-	searchMode: "everything" | "threads";
-	selectedTag: string | null;
-	onModeChange: (mode: "everything" | "threads") => void;
 }
 
 export interface ToastProps {

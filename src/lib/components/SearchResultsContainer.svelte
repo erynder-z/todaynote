@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Container component that renders the appropriate result item
-   * component based on search mode, layout, and selected tag.
+   * component based on search mode, layout, and selected tags.
    */
   import type {
     SearchResult,
@@ -17,7 +17,7 @@
   let {
     results,
     searchMode,
-    selectedTag,
+    selectedTags,
     query,
     nav,
     masonryLayout = $bindable(null),
@@ -43,7 +43,7 @@
 {/snippet}
 
 <div class="results-scroll">
-  {#if searchMode === 'notes' || selectedTag}
+  {#if searchMode === 'notes' || selectedTags.length > 0}
     {#if settings.notesListLayout === 'masonry'}
       <MasonryLayout
         bind:this={masonryLayout}

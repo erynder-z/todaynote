@@ -290,5 +290,5 @@
 	"pinned_threads.empty": "Keine gepinnten Threads",
 	"search.everything": "Alles",
 	"search.start_typing_everything": "Notizen durchsuchen... (/t Threads, # Tag-Filter)",
-	"search.tag_popup_hint": "Tag zum Filtern der Notizen wählen"
+	"search.tag_popup_hint": "Ein oder mehrere Tags zum Filtern der Notizen wählen"
 }

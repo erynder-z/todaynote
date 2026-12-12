@@ -3,20 +3,21 @@
    * Floating tag selector dropdown, anchored below the search input while
    * the query is exactly #. Keyboard-driven: the parent routes
    * ArrowUp/ArrowDown/Enter/Escape here via the highlighted index.
+   * Already-selected tags are marked active and reselecting one them removes the tag.
    */
   import { t } from '#lib';
   import type { TagSearchResult } from '#lib/interfaces/notes.ts';
 
   let {
     tags,
-    activeTag,
+    activeTags,
     highlighted,
     onNavigate,
     onSelect,
     onClose,
   }: {
     tags: TagSearchResult[];
-    activeTag: string | null;
+    activeTags: string[];
     highlighted: number;
     onNavigate: (index: number) => void;
     onSelect: (tag: TagSearchResult) => void;
@@ -37,15 +38,21 @@
   </div>
   <div class="popup-list">
     {#each tags as tag, i (tag.name)}
+      {@const isActive = activeTags.includes(tag.name)}
+      {@const isRemovable = isActive && i === highlighted}
       <button
         class="popup-tag"
         class:highlighted={i === highlighted}
-        class:active={tag.name === activeTag}
+        class:active={isActive}
+        class:remove={isRemovable}
         onclick={() => onSelect(tag)}
         onmouseenter={() => onNavigate(i)}
       >
         #{tag.name}
-        <span class="popup-count">{tag.noteCount}</span>
+        <span class="popup-count">
+          {#if isRemovable}<span class="remove-icon">×</span>{/if}
+          {tag.noteCount}
+        </span>
       </button>
     {/each}
   </div>
@@ -134,10 +141,29 @@
     color: var(--accent-text);
   }
 
+  /* Highlighted tag that is already selected: picking it would remove it. */
+  .popup-tag.remove {
+    background-color: color-mix(
+      in srgb,
+      var(--error, #ef4444),
+      transparent 85%
+    );
+    color: var(--error, #ef4444);
+  }
+
   .popup-count {
     font-size: 0.7rem;
     font-family: var(--font-mono);
     opacity: 0.75;
+  }
+
+  .popup-tag.remove .popup-count {
+    opacity: 1;
+  }
+
+  .remove-icon {
+    font-weight: 700;
+    margin-right: 0.15rem;
   }
 
   @media (max-width: 768px) {
