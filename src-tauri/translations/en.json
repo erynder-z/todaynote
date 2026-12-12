@@ -290,6 +290,6 @@
 	"pinned_threads.no_content": "No content available for this thread",
 	"pinned_threads.empty": "No pinned threads",
 	"search.everything": "Everything",
-	"search.start_typing_everything": "Search notes... (/t threads, # tag filter)",
+	"search.start_typing_everything": "Search notes... (/ threads, # tag filter)",
 	"search.tag_popup_hint": "Pick one or more tags to filter notes"
 }

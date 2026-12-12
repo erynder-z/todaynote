@@ -8,15 +8,17 @@ import type { EverythingQuery } from "#lib/interfaces/search.ts";
 
 /**
  * Parses an "everything"-mode query into its intent:
- * - "/t ..." searches threads, "#" opens the tag filter popup and
- *   searches notes (optionally tag-filtered), anything else searches
- *   full note content.
+ * - a leading "/" is a sticky thread-search prefix: the slash is stripped
+ *   from the search text.
+ * - "#" opens the tag filter popup and searches notes (optionally
+ *   tag-filtered),
+ * - anything else searches full note content.
  */
 export const parseEverythingQuery = (query: string): EverythingQuery => {
-	if (/^\/t(\s|$)/.test(query))
+	if (query.startsWith("/"))
 		return {
 			kind: "threads",
-			text: query.slice(2).trimStart(),
+			text: query.slice(1).trimStart(),
 			showTagPopup: false,
 		};
 	if (/^#(\s|$)/.test(query))

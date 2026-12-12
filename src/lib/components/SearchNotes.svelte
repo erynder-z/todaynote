@@ -151,7 +151,6 @@
    * Handles input changes with debouncing.
    * In "everything" mode, typing past the # trigger dismisses the tag popup
    * and strips the # prefix, so the popup forces a select-or-dismiss
-   * choice instead of lingering in the query.
    */
   const onInput = () => {
     if (

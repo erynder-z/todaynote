@@ -289,6 +289,6 @@
 	"pinned_threads.no_content": "Kein Inhalt verfügbar für diesen Thread",
 	"pinned_threads.empty": "Keine gepinnten Threads",
 	"search.everything": "Alles",
-	"search.start_typing_everything": "Notizen durchsuchen... (/t Threads, # Tag-Filter)",
+	"search.start_typing_everything": "Notizen durchsuchen... (/ Threads, # Tag-Filter)",
 	"search.tag_popup_hint": "Ein oder mehrere Tags zum Filtern der Notizen wählen"
 }

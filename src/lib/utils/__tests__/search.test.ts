@@ -73,18 +73,26 @@ describe("parseEverythingQuery", () => {
 		});
 	});
 
-	it("parses /t as a thread search", () => {
-		expect(parseEverythingQuery("/t ice")).toEqual({
+	it("parses / as a thread search", () => {
+		expect(parseEverythingQuery("/ ice")).toEqual({
 			kind: "threads",
 			text: "ice",
 			showTagPopup: false,
 		});
 	});
 
-	it("parses bare /t as a thread search with empty text", () => {
-		expect(parseEverythingQuery("/t")).toEqual({
+	it("parses bare / as a thread search with empty text", () => {
+		expect(parseEverythingQuery("/")).toEqual({
 			kind: "threads",
 			text: "",
+			showTagPopup: false,
+		});
+	});
+
+	it("treats any leading / as a thread search, without a space", () => {
+		expect(parseEverythingQuery("/test")).toEqual({
+			kind: "threads",
+			text: "test",
 			showTagPopup: false,
 		});
 	});
@@ -107,11 +115,7 @@ describe("parseEverythingQuery", () => {
 
 	it("does not treat / inside text as a prefix", () => {
 		expect(parseEverythingQuery("cocoa/today").kind).toBe("notes");
-		expect(parseEverythingQuery("a /t b").kind).toBe("notes");
-	});
-
-	it("does not confuse /tx with the thread prefix", () => {
-		expect(parseEverythingQuery("/tx ice").kind).toBe("notes");
+		expect(parseEverythingQuery("a / b").kind).toBe("notes");
 	});
 
 	it("handles empty query", () => {
