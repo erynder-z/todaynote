@@ -26,8 +26,8 @@
     switch (searchMode) {
       case 'threads':
         return $t('search.start_typing_threads');
-      case 'everything':
-        return $t('search.start_typing_everything');
+      case 'general':
+        return $t('search.start_typing_general');
       default:
         return $t('search.start_typing');
     }

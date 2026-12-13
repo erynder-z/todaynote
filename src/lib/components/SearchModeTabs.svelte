@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Segmented control for switching the search mode (everything, threads).
+   * Segmented control for switching the search mode (general, threads).
    * Replaces the old sidebar as a compact tab row.
    */
   import { t } from '#lib';
@@ -15,7 +15,7 @@
   } = $props();
 
   const tabs: { mode: SearchMode; labelKey: string }[] = [
-    { mode: 'everything', labelKey: 'search.everything' },
+    { mode: 'general', labelKey: 'search.general' },
     { mode: 'threads', labelKey: 'search.tab.threads' },
   ];
 </script>

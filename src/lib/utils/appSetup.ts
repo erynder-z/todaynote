@@ -89,7 +89,8 @@ export class AppInitializer {
 		// If rememberSettings is false, use default values for component settings
 		// Otherwise, use the saved values from the config
 		if (state.rememberSettings) {
-			settings.searchMode = state.searchMode;
+			settings.searchMode =
+				state.searchMode === "threads" ? "threads" : "general";
 			settings.searchIsFuzzy = state.searchIsFuzzy;
 			settings.searchSelectedTag = state.searchSelectedTag;
 			settings.sidebarOpen = state.sidebarOpen;
@@ -105,7 +106,7 @@ export class AppInitializer {
 			settings.useCustomFont = state.useCustomFont || false;
 		} else {
 			// Use default values for component settings
-			settings.searchMode = "everything";
+			settings.searchMode = "general";
 			settings.searchIsFuzzy = true;
 			settings.searchSelectedTag = null;
 			settings.sidebarOpen = true;

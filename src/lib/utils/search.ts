@@ -4,17 +4,17 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { SearchResult } from "#lib/interfaces/notes.ts";
-import type { EverythingQuery } from "#lib/interfaces/search.ts";
+import type { GeneralQuery } from "#lib/interfaces/search.ts";
 
 /**
- * Parses an "everything"-mode query into its intent:
+ * Parses a "general"-mode query into its intent:
  * - a leading "/" is a sticky thread-search prefix: the slash is stripped
  *   from the search text.
  * - "#" opens the tag filter popup and searches notes (optionally
  *   tag-filtered),
  * - anything else searches full note content.
  */
-export const parseEverythingQuery = (query: string): EverythingQuery => {
+export const parseGeneralQuery = (query: string): GeneralQuery => {
 	if (query.startsWith("/"))
 		return {
 			kind: "threads",

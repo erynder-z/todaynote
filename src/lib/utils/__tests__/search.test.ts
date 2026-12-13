@@ -18,7 +18,7 @@ import {
 	filterResultsByScore,
 	intersectSearchResults,
 	limitResults,
-	parseEverythingQuery,
+	parseGeneralQuery,
 	processSearchResults,
 	processSearchResultsClient,
 	sortSearchResults,
@@ -64,9 +64,9 @@ const mockResults: SearchResult[] = [
 	},
 ];
 
-describe("parseEverythingQuery", () => {
+describe("parseGeneralQuery", () => {
 	it("treats plain text as a full note search", () => {
-		expect(parseEverythingQuery("cocoa")).toEqual({
+		expect(parseGeneralQuery("cocoa")).toEqual({
 			kind: "notes",
 			text: "cocoa",
 			showTagPopup: false,
@@ -74,7 +74,7 @@ describe("parseEverythingQuery", () => {
 	});
 
 	it("parses / as a thread search", () => {
-		expect(parseEverythingQuery("/ ice")).toEqual({
+		expect(parseGeneralQuery("/ ice")).toEqual({
 			kind: "threads",
 			text: "ice",
 			showTagPopup: false,
@@ -82,7 +82,7 @@ describe("parseEverythingQuery", () => {
 	});
 
 	it("parses bare / as a thread search with empty text", () => {
-		expect(parseEverythingQuery("/")).toEqual({
+		expect(parseGeneralQuery("/")).toEqual({
 			kind: "threads",
 			text: "",
 			showTagPopup: false,
@@ -90,7 +90,7 @@ describe("parseEverythingQuery", () => {
 	});
 
 	it("treats any leading / as a thread search, without a space", () => {
-		expect(parseEverythingQuery("/test")).toEqual({
+		expect(parseGeneralQuery("/test")).toEqual({
 			kind: "threads",
 			text: "test",
 			showTagPopup: false,
@@ -98,7 +98,7 @@ describe("parseEverythingQuery", () => {
 	});
 
 	it("parses # as a tag filter with popup", () => {
-		expect(parseEverythingQuery("# cocoa")).toEqual({
+		expect(parseGeneralQuery("# cocoa")).toEqual({
 			kind: "tagFilter",
 			text: "cocoa",
 			showTagPopup: true,
@@ -106,7 +106,7 @@ describe("parseEverythingQuery", () => {
 	});
 
 	it("parses bare # as tag filter with popup and empty text", () => {
-		expect(parseEverythingQuery("#")).toEqual({
+		expect(parseGeneralQuery("#")).toEqual({
 			kind: "tagFilter",
 			text: "",
 			showTagPopup: true,
@@ -114,12 +114,12 @@ describe("parseEverythingQuery", () => {
 	});
 
 	it("does not treat / inside text as a prefix", () => {
-		expect(parseEverythingQuery("cocoa/today").kind).toBe("notes");
-		expect(parseEverythingQuery("a / b").kind).toBe("notes");
+		expect(parseGeneralQuery("cocoa/today").kind).toBe("notes");
+		expect(parseGeneralQuery("a / b").kind).toBe("notes");
 	});
 
 	it("handles empty query", () => {
-		expect(parseEverythingQuery("")).toEqual({
+		expect(parseGeneralQuery("")).toEqual({
 			kind: "notes",
 			text: "",
 			showTagPopup: false,
