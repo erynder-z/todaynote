@@ -44,6 +44,15 @@
   const effectiveMode = () =>
     settings.searchMode === 'general' ? resultMode : settings.searchMode;
 
+  /** Tab to highlight: a "/" query in general mode counts as threads mode. */
+  const activeTabMode = $derived(
+    settings.searchMode === 'threads' ||
+      (settings.searchMode === 'general' &&
+        parseGeneralQuery(query).kind === 'threads')
+      ? 'threads'
+      : 'general',
+  );
+
   const nav = new ListNavigator(
     () => results.length,
     (i) => {
@@ -68,11 +77,13 @@
       settings.setSearchIsFuzzy(!settings.searchIsFuzzy);
     },
     toggleSearchMode: () => {
-      setSearchMode(settings.searchMode === 'general' ? 'threads' : 'general');
+      setSearchMode(activeTabMode === 'threads' ? 'general' : 'threads');
     },
   });
 
   const setSearchMode = (mode: 'general' | 'threads') => {
+    // Clicking the already-active tab must not wipe a "/" thread query
+    if (mode === activeTabMode) return;
     settings.setSearchMode(mode);
     generalTags = [];
     query = '';
@@ -312,10 +323,7 @@
         {/if}
       </div>
 
-      <SearchModeTabs
-        searchMode={settings.searchMode}
-        onModeChange={setSearchMode}
-      />
+      <SearchModeTabs searchMode={activeTabMode} onModeChange={setSearchMode} />
 
       <div class="results-area" class:loading={isSearching}>
         {#if results.length > 0}
