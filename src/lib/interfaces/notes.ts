@@ -16,6 +16,11 @@ export interface NoteListResponse {
 	totalCount: number;
 }
 
+export interface NoteDateCount {
+	date: string;
+	count: number;
+}
+
 export interface NoteMetadata {
 	formattedDate: string;
 	tags: string[];

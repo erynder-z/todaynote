@@ -90,7 +90,11 @@ export class AppInitializer {
 		// Otherwise, use the saved values from the config
 		if (state.rememberSettings) {
 			settings.searchMode =
-				state.searchMode === "threads" ? "threads" : "general";
+				state.searchMode === "general" ||
+				state.searchMode === "threads" ||
+				state.searchMode === "date"
+					? state.searchMode
+					: "general";
 			settings.searchIsFuzzy = state.searchIsFuzzy;
 			settings.searchSelectedTag = state.searchSelectedTag;
 			settings.sidebarOpen = state.sidebarOpen;

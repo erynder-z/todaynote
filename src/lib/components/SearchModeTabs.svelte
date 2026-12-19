@@ -17,6 +17,7 @@
   const tabs: { mode: SearchMode; labelKey: string }[] = [
     { mode: 'general', labelKey: 'search.general' },
     { mode: 'threads', labelKey: 'search.tab.threads' },
+    { mode: 'date', labelKey: 'search.tab.date' },
   ];
 </script>
 

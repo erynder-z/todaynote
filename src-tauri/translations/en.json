@@ -10,6 +10,7 @@
 	"navigation.toggle_sidebar": "Toggle Sidebar",
 	"search.title": "Search",
 	"search.tab.threads": "Threads only",
+	"search.tab.date": "By date",
 	"search.threads": "Threads",
 	"search.tags": "Tags",
 	"search.fuzzy": "Fuzzy",
@@ -291,5 +292,9 @@
 	"pinned_threads.empty": "No pinned threads",
 	"search.general": "General",
 	"search.start_typing_general": "Search notes... (/ threads, # tag filter)",
+	"search.date.hint": "Pick a day to list its notes",
+	"search.date.empty": "No notes yet",
+	"search.date.no_notes": "No notes on this day",
+	"search.date.cell_title": "{{date}}: {{count}} notes",
 	"search.tag_popup_hint": "Pick one or more tags to filter notes"
 }

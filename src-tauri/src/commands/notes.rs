@@ -5,7 +5,7 @@
 use crate::models::app_state::AppState;
 use crate::models::note_session::{NoteSession, NoteThread};
 use crate::models::response_types::{
-    AppStatistics, DayBoundaryStatus, NoteContentResponse, NoteListResponse,
+    AppStatistics, DayBoundaryStatus, NoteContentResponse, NoteDateCount, NoteListResponse,
 };
 use crate::services::folder_index;
 use std::fs;
@@ -272,6 +272,24 @@ pub async fn list_notes(
 ) -> Result<NoteListResponse, String> {
     let note_manager = state.note_manager_snapshot()?;
     super::run_blocking(move || note_manager.list_notes(limit)).await
+}
+
+/// Returns all notes whose filename belongs to the given `YYYY-MM-DD` date
+/// (including counter-suffixed files for multiple notes on the same day).
+#[tauri::command]
+pub async fn list_notes_by_date(
+    date: String,
+    state: State<'_, AppState>,
+) -> Result<NoteListResponse, String> {
+    let note_manager = state.note_manager_snapshot()?;
+    super::run_blocking(move || note_manager.list_notes_by_date(&date)).await
+}
+
+/// Returns per-day note counts derived from filenames, newest first.
+#[tauri::command]
+pub async fn list_note_dates(state: State<'_, AppState>) -> Result<Vec<NoteDateCount>, String> {
+    let note_manager = state.note_manager_snapshot()?;
+    super::run_blocking(move || note_manager.note_date_counts()).await
 }
 
 /// Deletes all notes that have no content (only frontmatter and headings).

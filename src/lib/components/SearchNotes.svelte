@@ -5,18 +5,22 @@
    */
 
   import type {
+    FormattedNote,
     SearchResult,
     TagSearchResult,
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { parseGeneralQuery } from '#lib/utils/search.ts';
+  import { inputManager } from '../stores/input.svelte.ts';
   import { ListNavigator } from '../stores/listNav.svelte.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
   import { toast } from '../stores/toast.svelte.ts';
+  import type { SearchMode } from '../types/other.ts';
   import { t } from '../utils/i18n.ts';
   import { useShortcuts } from '../utils/shortcuts.ts';
+  import DateSearch from './DateSearch.svelte';
   import ModalFooter from './ModalFooter.svelte';
   import SearchInput from './SearchInput.svelte';
   import SearchModeTabs from './SearchModeTabs.svelte';
@@ -41,16 +45,19 @@
   );
 
   /** Result type used for rendering/selection: "general" mode delegates to resultMode. */
-  const effectiveMode = () =>
-    settings.searchMode === 'general' ? resultMode : settings.searchMode;
+  const effectiveMode = (): 'notes' | 'threads' =>
+    settings.searchMode === 'threads' ||
+    (settings.searchMode === 'general' && resultMode === 'threads')
+      ? 'threads'
+      : 'notes';
 
   /** Tab to highlight: a "/" query in general mode counts as threads mode. */
-  const activeTabMode = $derived(
-    settings.searchMode === 'threads' ||
-      (settings.searchMode === 'general' &&
-        parseGeneralQuery(query).kind === 'threads')
-      ? 'threads'
-      : 'general',
+  const activeTabMode = $derived<SearchMode>(
+    settings.searchMode !== 'general'
+      ? settings.searchMode
+      : parseGeneralQuery(query).kind === 'threads'
+        ? 'threads'
+        : 'general',
   );
 
   const nav = new ListNavigator(
@@ -66,6 +73,12 @@
 
   let masonryLayout: { handleKey: (e: KeyboardEvent) => boolean } | null =
     $state(null);
+  let dateSearch: {
+    handleKey: (e: KeyboardEvent) => boolean;
+    handleEscape: () => boolean;
+  } | null = $state(null);
+  let containerEl: HTMLDivElement | null = $state(null);
+  let dateResultCount = $state(0);
 
   useShortcuts({
     toggleNoteBrowserLayout: () => {
@@ -77,11 +90,12 @@
       settings.setSearchIsFuzzy(!settings.searchIsFuzzy);
     },
     toggleSearchMode: () => {
-      setSearchMode(activeTabMode === 'threads' ? 'general' : 'threads');
+      const order: SearchMode[] = ['general', 'threads', 'date'];
+      setSearchMode(order[(order.indexOf(activeTabMode) + 1) % order.length]);
     },
   });
 
-  const setSearchMode = (mode: 'general' | 'threads') => {
+  const setSearchMode = (mode: SearchMode) => {
     // Clicking the already-active tab must not wipe a "/" thread query
     if (mode === activeTabMode) return;
     settings.setSearchMode(mode);
@@ -99,9 +113,10 @@
     const id = ++searchId;
 
     if (
-      !query.trim() &&
-      settings.searchMode === 'general' &&
-      generalTags.length === 0
+      settings.searchMode === 'date' ||
+      (!query.trim() &&
+        settings.searchMode === 'general' &&
+        generalTags.length === 0)
     ) {
       results = [];
       tagPopupItems = [];
@@ -116,8 +131,13 @@
 
       const parsed = searchMode === 'general' ? parseGeneralQuery(query) : null;
 
-      const searchActions = {
+      const searchActions: Record<
+        SearchMode,
+        () => Promise<SearchResult[] | ThreadSearchResult[]>
+      > = {
         threads: () => notesService.searchThreads(query, searchIsFuzzy),
+        // Date mode renders its own view and never uses `results`
+        date: async () => [],
         general: async () => {
           if (!parsed) return notesService.searchNotes(query, searchIsFuzzy);
           if (parsed.kind === 'threads')
@@ -172,11 +192,11 @@
   };
 
   /**
-   * Loads and opens a specific note from a search result.
+   * Opens the note with the given filename and makes it the active note.
    */
-  const selectResult = async (result: SearchResult) => {
-    if (!settings.notesFolder || !result) return;
-    const path = `${settings.notesFolder}/${result.filename}`;
+  const openNoteByFilename = async (filename: string) => {
+    if (!settings.notesFolder) return;
+    const path = `${settings.notesFolder}/${filename}`;
     const content = await notesService.readNoteContent(path);
     if (content !== null) {
       sessionState.todayNotePath = path;
@@ -186,6 +206,14 @@
     } else {
       toast.error($t('notes.error.load'));
     }
+  };
+
+  /**
+   * Loads and opens a specific note from a search result.
+   */
+  const selectResult = async (result: SearchResult) => {
+    if (!result) return;
+    await openNoteByFilename(result.filename);
   };
 
   /**
@@ -257,6 +285,12 @@
         return;
       }
     }
+    // Date mode owns its own keyboard handling (calendar + day list)
+    if (settings.searchMode === 'date') {
+      dateSearch?.handleKey(e);
+      return;
+    }
+
     if (results.length === 0) return;
 
     if (shouldHandleMasonryKey(e)) return;
@@ -286,30 +320,69 @@
       performSearch();
     }
   });
+
+  /**
+   * Keeps keyboard focus inside the container so its onkeydown fires.
+   */
+  $effect(() => {
+    if (!containerEl) return;
+    if (settings.searchMode === 'date') {
+      containerEl.focus();
+    } else {
+      (containerEl.querySelector('input') as HTMLElement | null)?.focus();
+    }
+  });
+
+  /**
+   * While in date mode, route Escape through the date view first: with a day
+   * selected it returns to the calendar instead of closing the popup.
+   * Scoped shortcuts are checked before global ones such as the modal's
+   * closePopup, and returning false falls through to them.
+   */
+  $effect(() => {
+    if (settings.searchMode !== 'date') return;
+    const unregister = inputManager.registerScopedActions('dateSearch', {
+      closePopup: () => dateSearch?.handleEscape() ?? false,
+    });
+    inputManager.activateScope('dateSearch');
+    return () => {
+      unregister();
+      inputManager.deactivateScope('dateSearch');
+    };
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="search-container" onkeydown={handleKeydown}>
+<div
+  class="search-container"
+  tabindex="-1"
+  bind:this={containerEl}
+  onkeydown={handleKeydown}
+>
   <div class="control-center">
     <main class="main-content">
       <div class="toolbar">
-        <SearchInput
-          bind:query
-          isFuzzy={settings.searchIsFuzzy}
-          searchMode={settings.searchMode}
-          selectedTags={generalTags}
-          {onInput}
-          onRemoveTag={(tag) => {
-            generalTags = generalTags.filter((t) => t !== tag);
-            performSearch();
-          }}
-          onClearQuery={() => {
-            query = '';
-            performSearch();
-          }}
-          onToggleFuzzy={() =>
-            settings.setSearchIsFuzzy(!settings.searchIsFuzzy)}
-        />
+        {#if settings.searchMode === 'date'}
+          <p class="date-hint">{$t('search.date.hint')}</p>
+        {:else}
+          <SearchInput
+            bind:query
+            isFuzzy={settings.searchIsFuzzy}
+            searchMode={settings.searchMode}
+            selectedTags={generalTags}
+            {onInput}
+            onRemoveTag={(tag) => {
+              generalTags = generalTags.filter((t) => t !== tag);
+              performSearch();
+            }}
+            onClearQuery={() => {
+              query = '';
+              performSearch();
+            }}
+            onToggleFuzzy={() =>
+              settings.setSearchIsFuzzy(!settings.searchIsFuzzy)}
+          />
+        {/if}
 
         {#if popupOpen}
           <TagFilterPopup
@@ -326,7 +399,14 @@
       <SearchModeTabs searchMode={activeTabMode} onModeChange={setSearchMode} />
 
       <div class="results-area" class:loading={isSearching}>
-        {#if results.length > 0}
+        {#if settings.searchMode === 'date'}
+          <DateSearch
+            bind:this={dateSearch}
+            onSelectNote={(note: FormattedNote) =>
+              openNoteByFilename(note.filename)}
+            bind:count={dateResultCount}
+          />
+        {:else if results.length > 0}
           <SearchResultsContainer
             {results}
             searchMode={effectiveMode()}
@@ -366,8 +446,13 @@
             action: 'toggleNoteBrowserLayout',
           },
         ]}
-        count={results.length}
-        countLabel={$t('search.results_count', { count: results.length })}
+        count={settings.searchMode === 'date'
+          ? dateResultCount
+          : results.length}
+        countLabel={$t('search.results_count', {
+          count:
+            settings.searchMode === 'date' ? dateResultCount : results.length,
+        })}
       />
     </main>
   </div>
@@ -383,6 +468,10 @@
     overflow: hidden;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
     border: 1px solid var(--border);
+  }
+
+  .search-container:focus {
+    outline: none;
   }
 
   /* WebKitGTK on Linux: shrink the 50px-blur shadow (software rendering). */
@@ -413,6 +502,14 @@
     display: flex;
     justify-content: center;
     align-items: center;
+  }
+
+  .date-hint {
+    margin: 0;
+    padding: 0.75rem 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-style: italic;
   }
 
   .results-area {

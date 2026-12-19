@@ -1,7 +1,7 @@
 //! Manager to handle note operations and formatting.
 
 use crate::models::note_header::{NoteHeader, NoteType};
-use crate::models::response_types::{FormattedNote, NoteListResponse};
+use crate::models::response_types::{FormattedNote, NoteDateCount, NoteListResponse};
 use crate::services::folder_index::FolderIndex;
 use crate::utils;
 use chrono::{Locale, NaiveDate};
@@ -212,6 +212,58 @@ impl NoteManager {
             .filter_map(|f| self.format_note_file(f))
             .collect();
         Ok(NoteListResponse { notes, total_count })
+    }
+
+    /// Returns the filenames of all notes that belong to the given `YYYY-MM-DD`
+    /// date: the exact `date.md` file plus counter-suffixed `date-N.md`
+    /// files (several notes can share one day), sorted descending.
+    pub fn get_note_files_by_date(&self, date: &str) -> Result<Vec<String>, String> {
+        let exact = format!("{date}.md");
+        let prefix = format!("{date}-");
+        Ok(self
+            .get_sorted_note_files()?
+            .into_iter()
+            .filter(|f| f == &exact || f.starts_with(&prefix))
+            .collect())
+    }
+
+    /// Lists all notes whose filename belongs to the given `YYYY-MM-DD` date.
+    pub fn list_notes_by_date(&self, date: &str) -> Result<NoteListResponse, String> {
+        let files = self.get_note_files_by_date(date)?;
+        let total_count = files.len();
+        let notes = files
+            .iter()
+            .filter_map(|f| self.format_note_file(f))
+            .collect();
+        Ok(NoteListResponse { notes, total_count })
+    }
+
+    /// Counts notes per calendar date, derived from filenames: the leading
+    /// `YYYY-MM-DD` prefix, ignoring a `-N` counter suffix. Entries with an
+    /// invalid date are skipped. Returned newest first.
+    pub fn note_date_counts(&self) -> Result<Vec<NoteDateCount>, String> {
+        let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+        for file in self.get_sorted_note_files()? {
+            let Some(stem) = file.strip_suffix(".md") else {
+                continue;
+            };
+            let date = if stem.len() == 10 {
+                stem.to_string()
+            } else if stem.len() > 10 && stem.as_bytes().get(10) == Some(&b'-') {
+                stem[..10].to_string()
+            } else {
+                continue;
+            };
+            if NaiveDate::parse_from_str(&date, "%Y-%m-%d").is_err() {
+                continue;
+            }
+            *counts.entry(date).or_insert(0) += 1;
+        }
+        Ok(counts
+            .into_iter()
+            .rev()
+            .map(|(date, count)| NoteDateCount { date, count })
+            .collect())
     }
 
     /// Extracts the first N thread names (lines starting with !!!) from the content.
@@ -674,6 +726,72 @@ mod tests {
         assert_eq!(result[0], "2024-01-03.md");
         assert_eq!(result[1], "2024-01-02.md");
         assert_eq!(result[2], "2024-01-01.md");
+    }
+
+    ///
+    /// Date-Based Listing Tests
+    ///
+    #[test]
+    fn test_get_note_files_by_date_includes_counter_suffix() {
+        let temp_dir = tempdir().expect("Failed to create temp dir");
+        let notes_path = temp_dir.path().to_path_buf();
+
+        fs::create_dir_all(&notes_path).expect("Failed to create notes dir");
+        fs::write(notes_path.join("2024-01-01.md"), "# A").expect("write");
+        fs::write(notes_path.join("2024-01-01-1.md"), "# B").expect("write");
+        fs::write(notes_path.join("2024-01-02.md"), "# C").expect("write");
+        fs::write(notes_path.join("2024-01-011.md"), "# not a date note").expect("write");
+
+        let manager = NoteManager::new(notes_path, "en".to_string());
+        let result = manager.get_note_files_by_date("2024-01-01").unwrap();
+
+        assert_eq!(result.len(), 2);
+        assert!(result.contains(&"2024-01-01.md".to_string()));
+        assert!(result.contains(&"2024-01-01-1.md".to_string()));
+    }
+
+    #[test]
+    fn test_list_notes_by_date_returns_all_notes_of_day() {
+        let temp_dir = tempdir().expect("Failed to create temp dir");
+        let notes_path = temp_dir.path().to_path_buf();
+
+        fs::create_dir_all(&notes_path).expect("Failed to create notes dir");
+        fs::write(notes_path.join("2024-01-01.md"), "# A").expect("write");
+        fs::write(notes_path.join("2024-01-01-1.md"), "# B").expect("write");
+        fs::write(notes_path.join("2024-01-02.md"), "# C").expect("write");
+
+        let manager = NoteManager::new(notes_path, "en".to_string());
+        let result = manager.list_notes_by_date("2024-01-01").unwrap();
+
+        assert_eq!(result.total_count, 2);
+        assert_eq!(result.notes.len(), 2);
+        assert!(result
+            .notes
+            .iter()
+            .all(|n| n.filename.starts_with("2024-01-01")));
+    }
+
+    #[test]
+    fn test_note_date_counts_aggregates_and_skips_invalid() {
+        let temp_dir = tempdir().expect("Failed to create temp dir");
+        let notes_path = temp_dir.path().to_path_buf();
+
+        fs::create_dir_all(&notes_path).expect("Failed to create notes dir");
+        fs::write(notes_path.join("2024-01-01.md"), "# A").expect("write");
+        fs::write(notes_path.join("2024-01-01-1.md"), "# B").expect("write");
+        fs::write(notes_path.join("2024-01-02.md"), "# C").expect("write");
+        fs::write(notes_path.join("notes.md"), "# no date").expect("write");
+        fs::write(notes_path.join("2024-13-99.md"), "# invalid").expect("write");
+
+        let manager = NoteManager::new(notes_path, "en".to_string());
+        let result = manager.note_date_counts().unwrap();
+
+        // Newest first; the invalid-date and non-date files are skipped
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0].date, "2024-01-02");
+        assert_eq!(result[0].count, 1);
+        assert_eq!(result[1].date, "2024-01-01");
+        assert_eq!(result[1].count, 2);
     }
 
     ///

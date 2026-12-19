@@ -67,6 +67,14 @@ pub struct NoteListResponse {
     pub total_count: usize,
 }
 
+/// Note count for a single calendar date, derived from note filenames.
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteDateCount {
+    pub date: String,
+    pub count: u32,
+}
+
 /// A search match from the note archive.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

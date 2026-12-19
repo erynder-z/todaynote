@@ -10,6 +10,7 @@
 	"navigation.toggle_sidebar": "サイドバーの切り替え",
 	"search.title": "検索",
 	"search.tab.threads": "スレッドのみ",
+	"search.tab.date": "日付別",
 	"search.threads": "スレッド",
 	"search.tags": "タグ",
 	"search.fuzzy": "曖昧",
@@ -290,5 +291,9 @@
 	"pinned_threads.empty": "固定されたスレッドはありません",
 	"search.general": "一般",
 	"search.start_typing_general": "ノートを検索... (/ スレッド, # タグフィルター)",
+	"search.date.hint": "日付を選ぶとそのノートを表示します",
+	"search.date.empty": "まだノートがありません",
+	"search.date.no_notes": "この日のノートはありません",
+	"search.date.cell_title": "{{date}}: {{count}}件",
 	"search.tag_popup_hint": "ノートを絞り込むタグを選択"
 }

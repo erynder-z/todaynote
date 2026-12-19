@@ -10,6 +10,7 @@
 	"navigation.toggle_sidebar": "Seitenleiste ein-/ausblenden",
 	"search.title": "Suche",
 	"search.tab.threads": "Nur Threads",
+	"search.tab.date": "Nach Datum",
 	"search.threads": "Threads",
 	"search.tags": "Tags",
 	"search.fuzzy": "Fuzzy",
@@ -290,5 +291,9 @@
 	"pinned_threads.empty": "Keine gepinnten Threads",
 	"search.general": "Allgemein",
 	"search.start_typing_general": "Notizen durchsuchen... (/ Threads, # Tag-Filter)",
+	"search.date.hint": "Tag wählen, um dessen Notizen anzuzeigen",
+	"search.date.empty": "Noch keine Notizen",
+	"search.date.no_notes": "Keine Notizen an diesem Tag",
+	"search.date.cell_title": "{{date}}: {{count}} Notizen",
 	"search.tag_popup_hint": "Ein oder mehrere Tags zum Filtern der Notizen wählen"
 }

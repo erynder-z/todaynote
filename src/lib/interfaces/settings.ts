@@ -8,7 +8,7 @@ export interface AppSettings {
 	rememberAppLayout: boolean;
 	notesListLayout: "list" | "masonry";
 	rememberSettings: boolean;
-	searchMode: "general" | "threads";
+	searchMode: "general" | "threads" | "date";
 	searchIsFuzzy: boolean;
 	searchSelectedTag: string | null;
 	sidebarOpen: boolean;

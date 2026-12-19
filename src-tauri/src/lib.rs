@@ -14,9 +14,9 @@ use commands::images::{
 use commands::notes::{
     apply_default_thread_name, check_day_boundary, check_todays_note_exists, create_note,
     delete_note, detect_threads, ensure_thread, get_last_available_note_path,
-    get_note_path_by_offset, get_statistics, list_notes, open_todays_note, purge_empty_notes,
-    read_last_available_note, read_note_by_offset, read_note_content, remove_thread,
-    save_note_content, toggle_thread_pin,
+    get_note_path_by_offset, get_statistics, list_note_dates, list_notes, list_notes_by_date,
+    open_todays_note, purge_empty_notes, read_last_available_note, read_note_by_offset,
+    read_note_content, remove_thread, save_note_content, toggle_thread_pin,
 };
 use commands::search::{
     aggregate_thread, get_pinned_threads, get_thread_content, process_search_results, search_notes,
@@ -119,7 +119,9 @@ pub fn run() {
             get_all_tags,
             get_tag_suggestions,
             get_statistics,
+            list_note_dates,
             list_notes,
+            list_notes_by_date,
             purge_empty_notes,
             reset_config_to_defaults,
             set_control_center_width,

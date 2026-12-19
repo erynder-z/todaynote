@@ -4,6 +4,7 @@ import type { ShortcutAction } from "../types/input.ts";
 import type { ModalSize, ToastType } from "../types/ui.ts";
 import type { ShortcutConfig } from "./input.ts";
 import type {
+	FormattedNote,
 	SearchResult,
 	ThreadAggregationItem,
 	ThreadSearchResult,
@@ -97,6 +98,12 @@ export interface ThreadTagResultItemProps {
 	variant: "list" | "masonry";
 }
 
+export interface DateSearchProps {
+	onSelectNote: (note: FormattedNote) => void;
+	/** Number of notes of the currently selected day (bindable, for the footer). */
+	count: number;
+}
+
 export interface ShortcutHint {
 	label: string;
 	key?: string;
@@ -141,4 +148,15 @@ export interface DisplayPoint {
 	kind: string;
 	dateLabel: string;
 	title: string;
+}
+
+export interface CalendarCell {
+	date: string;
+	outside: boolean;
+	future: boolean;
+}
+
+export interface CalendarColumn {
+	label: string;
+	days: CalendarCell[];
 }

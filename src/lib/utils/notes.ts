@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+	FormattedNote,
 	NoteContentResponse,
+	NoteDateCount,
+	NoteListResponse,
 	NoteThread,
 	PinnedThreadItem,
 	SearchResult,
@@ -464,6 +467,34 @@ export class NotesService {
 		} catch (error) {
 			console.error("Error adding image from url:", error);
 			return null;
+		}
+	}
+
+	/**
+	 * Lists all notes whose filename belongs to the given `YYYY-MM-DD` date
+	 * (including counter-suffixed files for multiple notes on the same day).
+	 */
+	async listNotesByDate(date: string): Promise<FormattedNote[]> {
+		try {
+			const response = (await invoke("list_notes_by_date", {
+				date,
+			})) as NoteListResponse;
+			return response.notes;
+		} catch (error) {
+			console.error(`Error listing notes for date ${date}:`, error);
+			return [];
+		}
+	}
+
+	/**
+	 * Returns per-day note counts derived from filenames, newest first.
+	 */
+	async listNoteDates(): Promise<NoteDateCount[]> {
+		try {
+			return (await invoke("list_note_dates")) as NoteDateCount[];
+		} catch (error) {
+			console.error("Error listing note dates:", error);
+			return [];
 		}
 	}
 

@@ -8,14 +8,8 @@
    */
   import type { ActivityHeatmapProps } from '#lib/interfaces/notes.ts';
   import type { DayCell } from '#lib/interfaces/ui.ts';
-  import {
-    formatNoteDate,
-    getWeekdayName,
-    localDateStr,
-    locale,
-    parseNoteDate,
-    t,
-  } from '../utils/i18n.ts';
+  import { buildYearColumns } from '../utils/calendar.ts';
+  import { formatNoteDate, getWeekdayName, locale, t } from '../utils/i18n.ts';
 
   let { dailyStats }: ActivityHeatmapProps = $props();
 
@@ -89,55 +83,28 @@
     return best;
   });
 
-  /** Week columns covering the whole displayed year, Monday-aligned. */
+  /** Week columns covering the whole displayed year, enriched with stats. */
   const columns = $derived.by(() => {
-    const start = new Date(year, 0, 1);
-    start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // back to Monday
-    const yearEnd = new Date(year, 11, 31);
-
-    const cols: { label: string; days: DayCell[] }[] = [];
-    let prevMonth = -1;
-    for (let w = 0; ; w++) {
-      const colStart = new Date(start);
-      colStart.setDate(start.getDate() + w * 7);
-      if (colStart.getTime() > yearEnd.getTime()) break;
-
-      const days: DayCell[] = [];
-      for (let r = 0; r < 7; r++) {
-        const d = new Date(colStart);
-        d.setDate(colStart.getDate() + r);
-        const dateStr = localDateStr(d);
-        const outside = d.getFullYear() !== year;
-        const entry = byDate.get(dateStr);
-        const future = d.getTime() > today.getTime();
+    const cols = buildYearColumns(year, today, $locale);
+    return cols.map((col) => ({
+      label: col.label,
+      days: col.days.map((day): DayCell => {
+        const entry = byDate.get(day.date);
         const words = entry?.words ?? 0;
         const level =
-          outside || future || !entry
+          day.outside || day.future || !entry
             ? 0
             : Math.min(4, Math.ceil((words / maxWords) * 4));
-        days.push({
-          date: dateStr,
+        return {
+          date: day.date,
           words,
           chars: entry?.chars ?? 0,
           level,
-          future,
-          outside,
-        });
-      }
-
-      // Label the column with the month of its first in-year day.
-      const firstInYear = days.find((day) => !day.outside);
-      const month = firstInYear ? Number(firstInYear.date.slice(5, 7)) : -1;
-      const label =
-        firstInYear && month !== prevMonth
-          ? new Intl.DateTimeFormat($locale, { month: 'short' }).format(
-              parseNoteDate(firstInYear.date) ?? today,
-            )
-          : '';
-      if (month !== -1) prevMonth = month;
-      cols.push({ label, days });
-    }
-    return cols;
+          future: day.future,
+          outside: day.outside,
+        };
+      }),
+    }));
   });
 
   const weekdayLabels = $derived(
@@ -167,8 +134,10 @@
           disabled={year <= minYear}
           title={$t('statistics.heatmap.prevYear')}
           aria-label={$t('statistics.heatmap.prevYear')}
-          onclick={() => (selectedYear = year - 1)}>‹</button
+          onclick={() => (selectedYear = year - 1)}
         >
+          ‹
+        </button>
       {/if}
       <span class="year-label">{year}</span>
       {#if showYearNav}
@@ -178,8 +147,10 @@
           disabled={year >= maxYear}
           title={$t('statistics.heatmap.nextYear')}
           aria-label={$t('statistics.heatmap.nextYear')}
-          onclick={() => (selectedYear = year + 1)}>›</button
+          onclick={() => (selectedYear = year + 1)}
         >
+          ›
+        </button>
       {/if}
     </div>
   </div>
