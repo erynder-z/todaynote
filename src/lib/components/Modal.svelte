@@ -17,6 +17,7 @@
     children,
     size = 'md',
     showLayoutToggle = false,
+    layoutToggleDisabled = false,
   }: ModalProps = $props();
 
   /**
@@ -101,23 +102,27 @@
   <div class="popup-header">
     <div class="header-left">
       {#if showLayoutToggle}
-        <LayoutToggle onLayoutChange={setLayout} />
+        <LayoutToggle
+          onLayoutChange={setLayout}
+          disabled={layoutToggleDisabled}
+        />
       {/if}
     </div>
     {#if title}<h2>{title}</h2>{/if}
     <div class="header-right">
-      <button onclick={close} class="close-button" aria-label="Close"
-        ><svg
+      <button onclick={close} class="close-button" aria-label="Close">
+        <svg
           xmlns="http://www.w3.org/2000/svg"
           height="1.2rem"
           viewBox="0 -960 960 960"
           width="1.2rem"
           fill="currentColor"
-          ><path
+        >
+          <path
             d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"
-          /></svg
-        ></button
-      >
+          />
+        </svg>
+      </button>
     </div>
   </div>
   <div class="popup-content">

@@ -98,6 +98,7 @@
         title={$t('search.title')}
         size={settings.notesListLayout === 'masonry' ? 'xl' : 'lg'}
         showLayoutToggle={true}
+        layoutToggleDisabled={settings.searchMode === 'date'}
       >
         <PopupView />
       </Modal>

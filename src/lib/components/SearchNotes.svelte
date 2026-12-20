@@ -10,6 +10,7 @@
     TagSearchResult,
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
+  import type { ShortcutHint } from '#lib/interfaces/ui.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { parseGeneralQuery } from '#lib/utils/search.ts';
   import { inputManager } from '../stores/input.svelte.ts';
@@ -60,6 +61,37 @@
         : 'general',
   );
 
+  /**
+   * Footer shortcut hints. Date mode renders a calendar (all four arrows
+   * navigate it) and has no list/masonry layouts, so the layout toggle
+   * hint is omitted there.
+   */
+  const footerShortcuts = $derived.by((): ShortcutHint[] => {
+    const hints: ShortcutHint[] = [
+      {
+        label: $t('browser.navigate'),
+        key:
+          settings.searchMode === 'date' ||
+          settings.notesListLayout === 'masonry'
+            ? '↑ ↓ ← →'
+            : '↑ ↓',
+      },
+      { label: $t('search.footer.open'), key: '↵' },
+      { label: $t('shortcuts.search.toggle_fuzzy'), action: 'toggleFuzzy' },
+      {
+        label: $t('shortcuts.action.toggle_search_mode'),
+        action: 'toggleSearchMode',
+      },
+    ];
+    if (settings.searchMode !== 'date') {
+      hints.push({
+        label: $t('shortcuts.action.toggle_note_browser_layout'),
+        action: 'toggleNoteBrowserLayout',
+      });
+    }
+    return hints;
+  });
+
   const nav = new ListNavigator(
     () => results.length,
     (i) => {
@@ -82,6 +114,8 @@
 
   useShortcuts({
     toggleNoteBrowserLayout: () => {
+      // Date mode renders a calendar, not a note list: no layout to toggle.
+      if (settings.searchMode === 'date') return;
       const nextLayout =
         settings.notesListLayout === 'list' ? 'masonry' : 'list';
       settings.setNotesListLayout(nextLayout);
@@ -428,24 +462,7 @@
       </div>
 
       <ModalFooter
-        shortcuts={[
-          ...(settings.notesListLayout === 'masonry'
-            ? [{ label: $t('browser.navigate'), key: '↑ ↓ ← →' }]
-            : [{ label: $t('browser.navigate'), key: '↑ ↓' }]),
-          { label: $t('search.footer.open'), key: '↵' },
-          {
-            label: $t('shortcuts.search.toggle_fuzzy'),
-            action: 'toggleFuzzy',
-          },
-          {
-            label: $t('shortcuts.action.toggle_search_mode'),
-            action: 'toggleSearchMode',
-          },
-          {
-            label: $t('shortcuts.action.toggle_note_browser_layout'),
-            action: 'toggleNoteBrowserLayout',
-          },
-        ]}
+        shortcuts={footerShortcuts}
         count={settings.searchMode === 'date'
           ? dateResultCount
           : results.length}

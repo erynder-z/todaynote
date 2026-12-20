@@ -12,6 +12,7 @@ import type {
 
 export interface LayoutToggleProps {
 	onLayoutChange: (layout: "list" | "masonry") => void;
+	disabled?: boolean;
 }
 
 export interface SearchInputProps {
@@ -69,6 +70,7 @@ export interface ModalProps {
 	children: Snippet;
 	size?: ModalSize;
 	showLayoutToggle?: boolean;
+	layoutToggleDisabled?: boolean;
 }
 
 export interface ToastProps {
