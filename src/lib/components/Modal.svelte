@@ -169,7 +169,7 @@
     width: 60rem;
   }
   .size-xl {
-    width: 80rem;
+    width: 72rem;
   }
   .size-full {
     width: 95dvw;

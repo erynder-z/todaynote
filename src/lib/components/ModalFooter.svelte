@@ -76,4 +76,20 @@
   .count {
     color: var(--text-muted);
   }
+
+  @media (max-width: 768px) {
+    .modal-footer {
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+    }
+
+    .shortcuts {
+      gap: 0.25rem 0.75rem;
+      justify-content: center;
+    }
+
+    .shortcut-item {
+      gap: 0.4rem;
+    }
+  }
 </style>

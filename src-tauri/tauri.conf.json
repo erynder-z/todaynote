@@ -14,12 +14,12 @@
 			{
 				"label": "main",
 				"title": "todaynote",
-				"width": 800,
-				"height": 600,
+				"width": 960,
+				"height": 640,
 				"visible": false,
 				"theme": "Dark",
 				"minWidth": 400,
-				"minHeight": 500
+				"minHeight": 640
 			}
 		],
 		"security": {
