@@ -16,6 +16,45 @@ pub struct NoteManager {
     pub locale: String,
 }
 
+/// Counts notes per calendar date from the index: the leading `YYYY-MM-DD`
+/// filename prefix, ignoring a `-N` counter suffix, plus word/char totals.
+/// Entries with an invalid date are skipped. Returned newest first.
+pub fn note_date_counts(index: &FolderIndex) -> Vec<NoteDateCount> {
+    let mut counts: std::collections::BTreeMap<String, (u32, usize, usize)> =
+        std::collections::BTreeMap::new();
+    for (file_name, meta) in &index.entries {
+        let Some(stem) = file_name.strip_suffix(".md") else {
+            continue;
+        };
+        let date = if stem.len() == 10 {
+            stem.to_string()
+        } else if stem.len() > 10 && stem.as_bytes().get(10) == Some(&b'-') {
+            stem[..10].to_string()
+        } else {
+            continue;
+        };
+        if NaiveDate::parse_from_str(&date, "%Y-%m-%d").is_err() {
+            continue;
+        }
+        let entry = counts.entry(date).or_insert((0, 0, 0));
+        entry.0 += 1;
+        entry.1 += meta.word_count;
+        entry.2 += meta.char_count;
+    }
+    counts
+        .into_iter()
+        .rev()
+        .map(
+            |(date, (count, word_count, character_count))| NoteDateCount {
+                date,
+                count,
+                word_count,
+                character_count,
+            },
+        )
+        .collect()
+}
+
 impl NoteManager {
     /// Creates a new `NoteManager` with the specified configuration.
     pub fn new(notes_folder: PathBuf, locale: String) -> Self {
@@ -236,34 +275,6 @@ impl NoteManager {
             .filter_map(|f| self.format_note_file(f))
             .collect();
         Ok(NoteListResponse { notes, total_count })
-    }
-
-    /// Counts notes per calendar date, derived from filenames: the leading
-    /// `YYYY-MM-DD` prefix, ignoring a `-N` counter suffix. Entries with an
-    /// invalid date are skipped. Returned newest first.
-    pub fn note_date_counts(&self) -> Result<Vec<NoteDateCount>, String> {
-        let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
-        for file in self.get_sorted_note_files()? {
-            let Some(stem) = file.strip_suffix(".md") else {
-                continue;
-            };
-            let date = if stem.len() == 10 {
-                stem.to_string()
-            } else if stem.len() > 10 && stem.as_bytes().get(10) == Some(&b'-') {
-                stem[..10].to_string()
-            } else {
-                continue;
-            };
-            if NaiveDate::parse_from_str(&date, "%Y-%m-%d").is_err() {
-                continue;
-            }
-            *counts.entry(date).or_insert(0) += 1;
-        }
-        Ok(counts
-            .into_iter()
-            .rev()
-            .map(|(date, count)| NoteDateCount { date, count })
-            .collect())
     }
 
     /// Extracts the first N thread names (lines starting with !!!) from the content.
@@ -777,21 +788,25 @@ mod tests {
         let notes_path = temp_dir.path().to_path_buf();
 
         fs::create_dir_all(&notes_path).expect("Failed to create notes dir");
-        fs::write(notes_path.join("2024-01-01.md"), "# A").expect("write");
-        fs::write(notes_path.join("2024-01-01-1.md"), "# B").expect("write");
-        fs::write(notes_path.join("2024-01-02.md"), "# C").expect("write");
-        fs::write(notes_path.join("notes.md"), "# no date").expect("write");
-        fs::write(notes_path.join("2024-13-99.md"), "# invalid").expect("write");
+        fs::write(notes_path.join("2024-01-01.md"), "hello world").expect("write");
+        fs::write(notes_path.join("2024-01-01-1.md"), "foo bar").expect("write");
+        fs::write(notes_path.join("2024-01-02.md"), "baz qux").expect("write");
+        fs::write(notes_path.join("notes.md"), "no date here").expect("write");
+        fs::write(notes_path.join("2024-13-99.md"), "invalid date").expect("write");
 
-        let manager = NoteManager::new(notes_path, "en".to_string());
-        let result = manager.note_date_counts().unwrap();
+        let index = FolderIndex::scan(&notes_path).expect("Failed to scan index");
+        let result = note_date_counts(&index);
 
         // Newest first; the invalid-date and non-date files are skipped
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].date, "2024-01-02");
         assert_eq!(result[0].count, 1);
+        assert_eq!(result[0].word_count, 2);
+        assert_eq!(result[0].character_count, 7);
         assert_eq!(result[1].date, "2024-01-01");
         assert_eq!(result[1].count, 2);
+        assert_eq!(result[1].word_count, 4);
+        assert_eq!(result[1].character_count, 18);
     }
 
     ///

@@ -67,12 +67,16 @@ pub struct NoteListResponse {
     pub total_count: usize,
 }
 
-/// Note count for a single calendar date, derived from note filenames.
+/// Per-day note statistics derived from note filenames: note count plus
+/// word/char totals. Dates use the leading `YYYY-MM-DD` prefix, ignoring
+/// a `-N` counter suffix.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteDateCount {
     pub date: String,
     pub count: u32,
+    pub word_count: usize,
+    pub character_count: usize,
 }
 
 /// A search match from the note archive.

@@ -131,6 +131,7 @@ export interface DayCell {
 	date: string;
 	words: number;
 	chars: number;
+	notes: number;
 	level: number;
 	future: boolean;
 	outside: boolean;

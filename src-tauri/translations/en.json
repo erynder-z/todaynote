@@ -250,7 +250,8 @@
 	"statistics.activity": "Activity",
 	"statistics.heatmap.prevYear": "Previous year",
 	"statistics.heatmap.nextYear": "Next year",
-	"statistics.heatmap.day": "{{date}}: {{words}} words, {{chars}} chars",
+	"statistics.heatmap.day": "{{date}}: {{notes}} notes, {{words}} words, {{chars}} chars",
+	"statistics.heatmap.legend": "Color = words written that day · dot = notes (stronger = more)",
 	"statistics.avgWordsPerDay": "{{count}} words/active day",
 	"statistics.avgCharsPerNote": "{{count}} chars/note",
 	"statistics.readingTime": "≈ {{minutes}} min read",
@@ -261,8 +262,6 @@
 	"statistics.week.dayNone": "{{date}}: no note",
 	"statistics.last30": "{{active}}/{{total}} days active",
 	"statistics.bestWeek": "best week: {{words}} words",
-	"statistics.highlights.busiest": "Busiest day",
-	"statistics.highlights.longest": "Longest note",
 	"statistics.empty.tags": "No tags yet",
 	"statistics.empty.threads": "No threads yet",
 	"statistics.empty.activity": "No activity yet",
@@ -295,6 +294,6 @@
 	"search.date.hint": "Pick a day to list its notes",
 	"search.date.empty": "No notes yet",
 	"search.date.no_notes": "No notes on this day",
-	"search.date.cell_title": "{{date}}: {{count}} notes",
+	"search.date.cell_title": "{{date}}: {{count}} notes, {{words}} words",
 	"search.tag_popup_hint": "Pick one or more tags to filter notes"
 }

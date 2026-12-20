@@ -9,6 +9,7 @@
   import type { ActivityHeatmapProps } from '#lib/interfaces/notes.ts';
   import type { DayCell } from '#lib/interfaces/ui.ts';
   import { buildYearColumns } from '../utils/calendar.ts';
+  import { dotOpacity, wordLevel } from '../utils/heatmap.ts';
   import { formatNoteDate, getWeekdayName, locale, t } from '../utils/i18n.ts';
 
   let { dailyStats }: ActivityHeatmapProps = $props();
@@ -17,12 +18,16 @@
 
   /** Aggregates daily stats per calendar date (several notes can share a date). */
   const byDate = $derived.by(() => {
-    const map = new Map<string, { words: number; chars: number }>();
+    const map = new Map<
+      string,
+      { words: number; chars: number; notes: number }
+    >();
     for (const day of dailyStats) {
       if (!DATE_RE.test(day.date)) continue;
-      const entry = map.get(day.date) ?? { words: 0, chars: 0 };
+      const entry = map.get(day.date) ?? { words: 0, chars: 0, notes: 0 };
       entry.words += day.wordCount;
       entry.chars += day.characterCount;
+      entry.notes += 1;
       map.set(day.date, entry);
     }
     return map;
@@ -56,33 +61,6 @@
     return max;
   });
 
-  /** Calendar day with the highest aggregated word count (all time). */
-  const busiestDay = $derived.by(() => {
-    let best: { date: string; words: number; chars: number } | null = null;
-    for (const [date, v] of byDate) {
-      if (v.words > 0 && (!best || v.words > best.words)) {
-        best = { date, words: v.words, chars: v.chars };
-      }
-    }
-    return best;
-  });
-
-  /** Single note with the highest word count (all time). */
-  const longestNote = $derived.by(() => {
-    let best: { date: string; words: number; chars: number } | null = null;
-    for (const day of dailyStats) {
-      if (!DATE_RE.test(day.date)) continue;
-      if (day.wordCount > 0 && (!best || day.wordCount > best.words)) {
-        best = {
-          date: day.date,
-          words: day.wordCount,
-          chars: day.characterCount,
-        };
-      }
-    }
-    return best;
-  });
-
   /** Week columns covering the whole displayed year, enriched with stats. */
   const columns = $derived.by(() => {
     const cols = buildYearColumns(year, today, $locale);
@@ -92,13 +70,12 @@
         const entry = byDate.get(day.date);
         const words = entry?.words ?? 0;
         const level =
-          day.outside || day.future || !entry
-            ? 0
-            : Math.min(4, Math.ceil((words / maxWords) * 4));
+          day.outside || day.future || !entry ? 0 : wordLevel(words, maxWords);
         return {
           date: day.date,
           words,
           chars: entry?.chars ?? 0,
+          notes: entry?.notes ?? 0,
           level,
           future: day.future,
           outside: day.outside,
@@ -107,9 +84,11 @@
     }));
   });
 
+  // Rows run Mon–Sun (buildYearColumns starts weeks on Monday); label every
+  // other row, including the last one (Sun), so the grid's extent is clear.
   const weekdayLabels = $derived(
     [0, 1, 2, 3, 4, 5, 6].map((i) =>
-      i === 0 || i === 2 || i === 4 ? getWeekdayName(i, 'short', $locale) : '',
+      i % 2 === 0 ? getWeekdayName(i, 'short', $locale) : '',
     ),
   );
 
@@ -118,6 +97,7 @@
       ? formatNoteDate(day.date, $locale)
       : $t('statistics.heatmap.day', {
           date: formatNoteDate(day.date, $locale),
+          notes: day.notes,
           words: day.words,
           chars: day.chars,
         });
@@ -174,35 +154,22 @@
                 class:future={day.future}
                 class:outside={day.outside}
                 title={cellTitle(day)}
-              ></div>
+              >
+                {#if day.notes > 0}
+                  <span
+                    class="multi-dot"
+                    style="opacity: {dotOpacity(day.notes)}"
+                  ></span>
+                {/if}
+              </div>
             {/each}
           </div>
         {/each}
       </div>
     </div>
-  {/if}
-  {#if busiestDay || longestNote}
-    <div class="heatmap-footer">
-      {#if busiestDay}
-        <span class="highlight">
-          <strong>{$t('statistics.highlights.busiest')}:</strong>
-          {$t('statistics.heatmap.day', {
-            date: formatNoteDate(busiestDay.date, $locale),
-            words: busiestDay.words.toLocaleString($locale),
-            chars: busiestDay.chars.toLocaleString($locale),
-          })}
-        </span>
-      {/if}
-      {#if longestNote}
-        <span class="highlight">
-          <strong>{$t('statistics.highlights.longest')}:</strong>
-          {$t('statistics.heatmap.day', {
-            date: formatNoteDate(longestNote.date, $locale),
-            words: longestNote.words.toLocaleString($locale),
-            chars: longestNote.chars.toLocaleString($locale),
-          })}
-        </span>
-      {/if}
+    <div class="heatmap-legend">
+      <span class="legend-cell l2"><span class="multi-dot"></span></span>
+      {$t('statistics.heatmap.legend')}
     </div>
   {/if}
 </section>
@@ -287,6 +254,9 @@
     gap: var(--gap);
     font-size: 0.6rem;
     color: var(--text-muted);
+    /* Auto margins center the labels+grid group; unlike justify-content: center
+       they collapse to 0 on overflow so the left edge stays scrollable. */
+    margin-left: auto;
   }
 
   .weekday-labels .spacer {
@@ -302,6 +272,7 @@
   .heatmap-grid {
     display: flex;
     gap: var(--gap);
+    margin-right: auto;
   }
 
   .column {
@@ -323,6 +294,18 @@
     height: var(--cell);
     border-radius: 2px;
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .multi-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background-color: var(--text-main);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg-base) 70%, transparent);
+    pointer-events: none;
   }
 
   .l0 {
@@ -345,31 +328,32 @@
     background-color: var(--accent);
   }
 
-  /* Days in the future: visible but gray. */
   .future {
     background-color: var(--bg-base);
   }
 
-  /* Days outside the displayed year (edge weeks): keep the slot, hide the cell. */
   .outside {
     visibility: hidden;
   }
 
-  .heatmap-footer {
+  .heatmap-legend {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
-    margin-top: 1rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border);
-    font-size: 0.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    font-size: 0.7rem;
     color: var(--text-muted);
   }
 
-  .highlight strong {
-    color: var(--text-main);
-    font-weight: 600;
-    margin-right: 0.25rem;
+  .legend-cell {
+    width: var(--cell);
+    height: var(--cell);
+    border-radius: 2px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .empty-state {

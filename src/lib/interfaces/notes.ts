@@ -19,6 +19,8 @@ export interface NoteListResponse {
 export interface NoteDateCount {
 	date: string;
 	count: number;
+	wordCount: number;
+	characterCount: number;
 }
 
 export interface NoteMetadata {

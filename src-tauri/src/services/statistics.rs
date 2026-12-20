@@ -247,8 +247,16 @@ pub fn collect_note_statistics(
             }
         }
 
+        // Normalize counter-suffixed filenames (`YYYY-MM-DD-N.md`) to the
+        // plain date so all notes of a day aggregate under one entry.
+        let day_key = if date_str.len() > 10 && date_str.as_bytes()[10] == b'-' {
+            date_str[..10].to_string()
+        } else {
+            date_str
+        };
+
         daily_stats.push(DailyStat {
-            date: date_str,
+            date: day_key,
             character_count: char_count,
             word_count,
         });

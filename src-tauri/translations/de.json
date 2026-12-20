@@ -249,7 +249,8 @@
 	"statistics.activity": "Aktivität",
 	"statistics.heatmap.prevYear": "Vorheriges Jahr",
 	"statistics.heatmap.nextYear": "Nächstes Jahr",
-	"statistics.heatmap.day": "{{date}}: {{words}} Wörter, {{chars}} Zeichen",
+	"statistics.heatmap.day": "{{date}}: {{notes}} Notizen, {{words}} Wörter, {{chars}} Zeichen",
+	"statistics.heatmap.legend": "Farbe = Wörter des Tages · Punkt = Notizen (stärker = mehr)",
 	"statistics.avgWordsPerDay": "{{count}} Wörter/aktivem Tag",
 	"statistics.avgCharsPerNote": "{{count}} Zeichen/Notiz",
 	"statistics.readingTime": "≈ {{minutes}} Min. Lesezeit",
@@ -260,8 +261,6 @@
 	"statistics.week.dayNone": "{{date}}: keine Notiz",
 	"statistics.last30": "{{active}} von {{total}} Tagen aktiv",
 	"statistics.bestWeek": "beste Woche: {{words}} Wörter",
-	"statistics.highlights.busiest": "Aktivster Tag",
-	"statistics.highlights.longest": "Längste Notiz",
 	"statistics.empty.tags": "Noch keine Tags",
 	"statistics.empty.threads": "Noch keine Threads",
 	"statistics.empty.activity": "Noch keine Aktivität",
@@ -294,6 +293,6 @@
 	"search.date.hint": "Tag wählen, um dessen Notizen anzuzeigen",
 	"search.date.empty": "Noch keine Notizen",
 	"search.date.no_notes": "Keine Notizen an diesem Tag",
-	"search.date.cell_title": "{{date}}: {{count}} Notizen",
+	"search.date.cell_title": "{{date}}: {{count}} Notizen, {{words}} Wörter",
 	"search.tag_popup_hint": "Ein oder mehrere Tags zum Filtern der Notizen wählen"
 }

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * "By date" search mode: an interactive year heatmap of per-day note
-   * counts. Picking a day lists that day's notes below (there can be
-   * several notes for a single day) so one can be opened.
+   * "By date" search mode: an interactive year heatmap. Color intensity
+   * encodes the words written per day, the centered dot represents the number of
+   * notes.
    */
   import type { FormattedNote, NoteDateCount } from '#lib/interfaces/notes.ts';
   import type { DateSearchProps } from '#lib/interfaces/ui.ts';
@@ -11,6 +11,7 @@
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
   import { buildYearColumns } from '../utils/calendar.ts';
+  import { dotOpacity, wordLevel } from '../utils/heatmap.ts';
   import {
     formatNoteDate,
     getWeekdayName,
@@ -29,9 +30,7 @@
   let loadingNotes = $state(false);
   let focusedDate = $state<string | null>(null);
 
-  const countByDate = $derived(
-    new Map(dateCounts.map((d) => [d.date, d.count])),
-  );
+  const statsByDate = $derived(new Map(dateCounts.map((d) => [d.date, d])));
 
   const today = $derived.by(() => {
     const now = new Date();
@@ -52,33 +51,38 @@
   const maxYear = $derived(yearsWithData[yearsWithData.length - 1]);
   const showYearNav = $derived(yearsWithData.length > 1);
 
-  /** Max notes per day (for color scaling). */
-  const maxCount = $derived(Math.max(1, ...dateCounts.map((d) => d.count)));
+  /** Max words per day (for color scaling). */
+  const maxWords = $derived(Math.max(1, ...dateCounts.map((d) => d.wordCount)));
 
   const columns = $derived.by(() => {
     const cols = buildYearColumns(year, today, $locale);
     return cols.map((col) => ({
       label: col.label,
       days: col.days.map((day) => {
-        const count =
-          day.outside || day.future ? 0 : (countByDate.get(day.date) ?? 0);
+        const stat =
+          day.outside || day.future ? undefined : statsByDate.get(day.date);
+        const count = stat?.count ?? 0;
+        const words = stat?.wordCount ?? 0;
         const level =
-          count === 0 ? 0 : Math.min(4, Math.ceil((count / maxCount) * 4));
-        return { ...day, count, level };
+          day.outside || day.future ? 0 : wordLevel(words, maxWords);
+        return { ...day, count, words, level };
       }),
     }));
   });
 
+  // Rows run Mon–Sun (buildYearColumns starts weeks on Monday); label every
+  // other row, including the last one (Sun), so the grid's extent is clear.
   const weekdayLabels = $derived(
     [0, 1, 2, 3, 4, 5, 6].map((i) =>
-      i === 0 || i === 2 || i === 4 ? getWeekdayName(i, 'short', $locale) : '',
+      i % 2 === 0 ? getWeekdayName(i, 'short', $locale) : '',
     ),
   );
 
-  const cellTitle = (day: { date: string; count: number }) =>
+  const cellTitle = (day: { date: string; count: number; words: number }) =>
     $t('search.date.cell_title', {
       date: formatNoteDate(day.date, $locale),
       count: day.count,
+      words: day.words,
     });
 
   const nav = new ListNavigator(
@@ -91,7 +95,7 @@
   };
 
   const selectDay = async (date: string) => {
-    if ((countByDate.get(date) ?? 0) === 0) return;
+    if ((statsByDate.get(date)?.count ?? 0) === 0) return;
     selectedDate = date;
     focusedDate = date;
     loadingNotes = true;
@@ -163,7 +167,7 @@
         return true;
       case 'Enter': {
         const date = focusedDate ?? localDateStr(today);
-        if ((countByDate.get(date) ?? 0) > 0) {
+        if ((statsByDate.get(date)?.count ?? 0) > 0) {
           e.preventDefault();
           selectDay(date);
           return true;
@@ -258,11 +262,22 @@
                 disabled={day.outside || day.future || day.count === 0}
                 title={cellTitle(day)}
                 onclick={() => selectDay(day.date)}
-              ></button>
+              >
+                {#if day.count > 0}
+                  <span
+                    class="multi-dot"
+                    style="opacity: {dotOpacity(day.count)}"
+                  ></span>
+                {/if}
+              </button>
             {/each}
           </div>
         {/each}
       </div>
+    </div>
+    <div class="heatmap-legend">
+      <span class="legend-cell l2"><span class="multi-dot"></span></span>
+      {$t('statistics.heatmap.legend')}
     </div>
 
     {#if selectedDate}
@@ -462,6 +477,36 @@
     border: none;
     padding: 0;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .multi-dot {
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background-color: var(--text-main);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg-base) 70%, transparent);
+    pointer-events: none;
+  }
+
+  .heatmap-legend {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+
+  .legend-cell {
+    width: var(--cell);
+    height: var(--cell);
+    border-radius: 2px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .cell:disabled {

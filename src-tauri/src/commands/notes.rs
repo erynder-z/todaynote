@@ -285,11 +285,19 @@ pub async fn list_notes_by_date(
     super::run_blocking(move || note_manager.list_notes_by_date(&date)).await
 }
 
-/// Returns per-day note counts derived from filenames, newest first.
+/// Returns per-day note counts and word/char totals, newest first.
 #[tauri::command]
-pub async fn list_note_dates(state: State<'_, AppState>) -> Result<Vec<NoteDateCount>, String> {
+pub async fn list_note_dates(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> Result<Vec<NoteDateCount>, String> {
     let note_manager = state.note_manager_snapshot()?;
-    super::run_blocking(move || note_manager.note_date_counts()).await
+    super::run_blocking(move || {
+        let state = app.state::<AppState>();
+        let index = folder_index::get_or_refresh(&state, &note_manager.notes_folder)?;
+        Ok(crate::services::note_manager::note_date_counts(&index))
+    })
+    .await
 }
 
 /// Deletes all notes that have no content (only frontmatter and headings).
