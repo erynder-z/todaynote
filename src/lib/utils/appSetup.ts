@@ -101,6 +101,8 @@ export class AppInitializer {
 			settings.threadShortcutsMode = state.threadShortcutsMode || "navigation";
 			settings.identiconStyle = state.identiconStyle;
 			settings.dateFormatStyle = state.dateFormatStyle || "medium";
+			settings.heatmapLayout =
+				state.heatmapLayout === "months" ? "months" : "columns";
 			settings.textCopyMode = state.textCopyMode || "markdown";
 			settings.floatingToolbarEnabled =
 				state.floatingToolbarEnabled !== undefined
@@ -117,6 +119,7 @@ export class AppInitializer {
 			settings.threadShortcutsMode = "navigation";
 			settings.identiconStyle = "dotmatrix";
 			settings.dateFormatStyle = "medium";
+			settings.heatmapLayout = "columns";
 			settings.floatingToolbarEnabled = true;
 			settings.fontFamily = null;
 			settings.useCustomFont = false;

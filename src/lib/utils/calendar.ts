@@ -3,7 +3,11 @@
  * date-search picker.
  */
 
-import type { CalendarCell, CalendarColumn } from "#lib/interfaces/ui.ts";
+import type {
+	CalendarCell,
+	CalendarColumn,
+	CalendarMonth,
+} from "#lib/interfaces/ui.ts";
 import { localDateStr, parseNoteDate } from "./i18n.ts";
 
 /**
@@ -51,4 +55,44 @@ export const buildYearColumns = (
 		cols.push({ label, days });
 	}
 	return cols;
+};
+
+/**
+ * Builds the twelve month blocks of the given year for the calendar-style
+ * heatmap layout. Each month's days are Monday-aligned and padded with
+ * out-of-month cells (`outside: true`) so every block forms whole weeks
+ * (the day count is always a multiple of 7).
+ */
+export const buildYearMonths = (
+	year: number,
+	today: Date,
+	currentLocale: string,
+): CalendarMonth[] => {
+	const months: CalendarMonth[] = [];
+	for (let m = 0; m < 12; m++) {
+		const first = new Date(year, m, 1);
+		// Back up to the Monday of the week containing the 1st.
+		const start = new Date(first);
+		start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+
+		const last = new Date(year, m + 1, 0); // last day of the month
+		// Advance to the Sunday of the week containing the last day.
+		const end = new Date(last);
+		end.setDate(last.getDate() + (6 - ((last.getDay() + 6) % 7)));
+
+		const days: CalendarCell[] = [];
+		for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+			days.push({
+				date: localDateStr(d),
+				outside: d.getMonth() !== m,
+				future: d.getTime() > today.getTime(),
+			});
+		}
+
+		const label = new Intl.DateTimeFormat(currentLocale, {
+			month: "long",
+		}).format(first);
+		months.push({ label, days });
+	}
+	return months;
 };

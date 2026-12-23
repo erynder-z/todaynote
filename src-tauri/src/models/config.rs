@@ -54,6 +54,9 @@ pub struct AppConfig {
     pub thread_shortcuts_mode: String,
     /// Date format style ("medium" for standard format, "narrow" for abbreviated).
     pub date_format_style: String,
+    /// Activity heatmap layout ("columns" for week columns, "months" for month calendar).
+    #[serde(default = "default_heatmap_layout")]
+    pub heatmap_layout: String,
     /// Text copy mode ("plain" for plain text, "markdown" for Markdown).
     pub text_copy_mode: String,
     /// Whether the floating toolbar is enabled.
@@ -66,6 +69,12 @@ pub struct AppConfig {
     pub font_family: Option<String>,
     /// Whether to use custom font or the default app font.
     pub use_custom_font: bool,
+}
+
+/// Default heatmap layout, used when loading configs saved before this
+/// setting existed (serde default for `heatmap_layout`).
+fn default_heatmap_layout() -> String {
+    "columns".to_string()
 }
 
 impl Default for AppConfig {
@@ -428,6 +437,7 @@ impl Default for AppConfig {
             identicon_style: "dotmatrix".to_string(),
             thread_shortcuts_mode: "navigation".to_string(),
             date_format_style: "medium".to_string(),
+            heatmap_layout: "columns".to_string(),
             text_copy_mode: "markdown".to_string(),
             floating_toolbar_enabled: true,
             allow_manual_note_creation: true,
@@ -512,6 +522,7 @@ mod tests {
 
         assert_eq!(config.locale, "en");
         assert_eq!(config.theme, "lobby");
+        assert_eq!(config.heatmap_layout, "columns");
         assert_eq!(config.notes_list_layout, "masonry");
         assert!(config.remember_app_layout);
         assert!(config.search_is_fuzzy);
@@ -581,6 +592,22 @@ mod tests {
         assert_eq!(create.key, "N");
         assert!(create.primary);
         assert!(!create.secondary);
+    }
+
+    #[test]
+    fn test_deserialize_config_without_heatmap_layout_uses_default() {
+        // Configs saved before the heatmap layout setting existed must still
+        // deserialize instead of falling back to factory defaults.
+        let config = AppConfig::default();
+        let mut json = serde_json::to_value(&config).expect("Failed to serialize");
+        json.as_object_mut().unwrap().remove("heatmapLayout");
+
+        let restored: AppConfig =
+            serde_json::from_value(json).expect("Failed to deserialize config");
+
+        assert_eq!(restored.heatmap_layout, "columns");
+        assert_eq!(restored.locale, config.locale);
+        assert_eq!(restored.theme, config.theme);
     }
 
     #[test]

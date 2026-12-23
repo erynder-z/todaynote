@@ -12,6 +12,7 @@
   import FloatingToolbarSelector from './FloatingToolbarSelector.svelte';
   import FolderSelector from './FolderSelector.svelte';
   import FontSelector from './FontSelector.svelte';
+  import HeatmapLayoutSelector from './HeatmapLayoutSelector.svelte';
   import IdentIconStyleSelector from './IdentIconStyleSelector.svelte';
   import LanguageSelector from './LanguageSelector.svelte';
   import MaintenanceSelector from './MaintenanceSelector.svelte';
@@ -43,6 +44,7 @@
     FontSelector,
     IdentIconStyleSelector,
     DateFormatStyleSelector,
+    HeatmapLayoutSelector,
     WindowSizeSelector,
     RememberSettingsSelector,
     FloatingToolbarSelector,

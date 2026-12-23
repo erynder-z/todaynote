@@ -36,6 +36,7 @@ pub async fn update_config(
         config.identicon_style = new_config.identicon_style;
         config.thread_shortcuts_mode = new_config.thread_shortcuts_mode;
         config.date_format_style = new_config.date_format_style;
+        config.heatmap_layout = new_config.heatmap_layout;
         config.text_copy_mode = new_config.text_copy_mode;
         config.floating_toolbar_enabled = new_config.floating_toolbar_enabled;
         config.allow_manual_note_creation = new_config.allow_manual_note_creation;
@@ -196,6 +197,7 @@ pub async fn reset_config_to_defaults(state: State<'_, AppState>) -> Result<(), 
         config.identicon_style = default_config.identicon_style;
         config.thread_shortcuts_mode = default_config.thread_shortcuts_mode;
         config.date_format_style = default_config.date_format_style;
+        config.heatmap_layout = default_config.heatmap_layout;
         config.floating_toolbar_enabled = default_config.floating_toolbar_enabled;
         config.allow_manual_note_creation = default_config.allow_manual_note_creation;
         config.shortcuts = default_config.shortcuts;
@@ -300,6 +302,7 @@ mod tests {
         assert_eq!(config.identicon_style, "dotmatrix");
         assert_eq!(config.thread_shortcuts_mode, "navigation");
         assert_eq!(config.date_format_style, "medium");
+        assert_eq!(config.heatmap_layout, "columns");
         assert_eq!(config.text_copy_mode, "markdown");
         assert!(config.floating_toolbar_enabled);
         assert!(!config.use_custom_font);
@@ -418,6 +421,7 @@ mod tests {
             identicon_style: "dotmatrix".to_string(),
             thread_shortcuts_mode: "navigation".to_string(),
             date_format_style: "medium".to_string(),
+            heatmap_layout: "columns".to_string(),
             text_copy_mode: "markdown".to_string(),
             floating_toolbar_enabled: true,
             allow_manual_note_creation: true,
@@ -495,6 +499,7 @@ mod tests {
         config.identicon_style = "none".to_string();
         config.thread_shortcuts_mode = "actions".to_string();
         config.date_format_style = "narrow".to_string();
+        config.heatmap_layout = "months".to_string();
         config.text_copy_mode = "plain".to_string();
         config.floating_toolbar_enabled = false;
         config.use_custom_font = true;
@@ -516,6 +521,7 @@ mod tests {
         config.identicon_style = default_config.identicon_style.clone();
         config.thread_shortcuts_mode = default_config.thread_shortcuts_mode.clone();
         config.date_format_style = default_config.date_format_style.clone();
+        config.heatmap_layout = default_config.heatmap_layout.clone();
         config.floating_toolbar_enabled = default_config.floating_toolbar_enabled;
         config.shortcuts = default_config.shortcuts.clone();
         config.font_family = default_config.font_family.clone();
@@ -531,6 +537,7 @@ mod tests {
         assert_eq!(config.identicon_style, "dotmatrix");
         assert_eq!(config.thread_shortcuts_mode, "navigation");
         assert_eq!(config.date_format_style, "medium");
+        assert_eq!(config.heatmap_layout, "columns");
         assert!(config.floating_toolbar_enabled);
         assert!(!config.use_custom_font);
         assert!(config.font_family.is_none());

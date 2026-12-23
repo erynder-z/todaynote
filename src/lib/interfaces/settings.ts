@@ -18,6 +18,7 @@ export interface AppSettings {
 	identiconStyle: "dotmatrix" | "round" | "none";
 	threadShortcutsMode: "navigation" | "actions";
 	dateFormatStyle: "medium" | "narrow";
+	heatmapLayout: "columns" | "months";
 	textCopyMode: "plain" | "markdown";
 	floatingToolbarEnabled: boolean;
 	allowManualNoteCreation: boolean;

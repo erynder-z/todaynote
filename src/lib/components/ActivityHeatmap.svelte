@@ -1,14 +1,12 @@
 <script lang="ts">
   /**
    * Activity heatmap for a whole calendar year (January to December),
-   * built from the per-day statistics. The grid is fixed upfront:
-   * days in the future are shown in gray, days outside the displayed
-   * year are hidden. When notes exist in other years, arrows in the
-   * header allow switching the displayed year.
+   * built from the per-day statistics.
    */
   import type { ActivityHeatmapProps } from '#lib/interfaces/notes.ts';
-  import type { DayCell } from '#lib/interfaces/ui.ts';
-  import { buildYearColumns } from '../utils/calendar.ts';
+  import type { CalendarCell, DayCell } from '#lib/interfaces/ui.ts';
+  import { settings } from '#lib/stores/settings.svelte.ts';
+  import { buildYearColumns, buildYearMonths } from '../utils/calendar.ts';
   import { dotOpacity, wordLevel } from '../utils/heatmap.ts';
   import { formatNoteDate, getWeekdayName, locale, t } from '../utils/i18n.ts';
 
@@ -61,35 +59,53 @@
     return max;
   });
 
-  /** Week columns covering the whole displayed year, enriched with stats. */
-  const columns = $derived.by(() => {
-    const cols = buildYearColumns(year, today, $locale);
-    return cols.map((col) => ({
-      label: col.label,
-      days: col.days.map((day): DayCell => {
-        const entry = byDate.get(day.date);
-        const words = entry?.words ?? 0;
-        const level =
-          day.outside || day.future || !entry ? 0 : wordLevel(words, maxWords);
-        return {
-          date: day.date,
-          words,
-          chars: entry?.chars ?? 0,
-          notes: entry?.notes ?? 0,
-          level,
-          future: day.future,
-          outside: day.outside,
-        };
-      }),
-    }));
-  });
+  /** Enriches a plain calendar cell with the day's aggregated stats. */
+  const toDayCell = (day: CalendarCell): DayCell => {
+    const entry = byDate.get(day.date);
+    const words = entry?.words ?? 0;
+    const level =
+      day.outside || day.future || !entry ? 0 : wordLevel(words, maxWords);
+    return {
+      date: day.date,
+      words,
+      chars: entry?.chars ?? 0,
+      notes: entry?.notes ?? 0,
+      level,
+      future: day.future,
+      outside: day.outside,
+    };
+  };
 
-  // Rows run Mon–Sun (buildYearColumns starts weeks on Monday); label every
-  // other row, including the last one (Sun), so the grid's extent is clear.
+  /** Week columns covering the whole displayed year, enriched with stats. */
+  const columns = $derived.by(() =>
+    buildYearColumns(year, today, $locale).map((col) => ({
+      label: col.label,
+      days: col.days.map(toDayCell),
+    })),
+  );
+
+  /** Month blocks covering the whole displayed year, enriched with stats. */
+  const months = $derived.by(() =>
+    buildYearMonths(year, today, $locale).map((month) => ({
+      label: month.label,
+      days: month.days.map(toDayCell),
+    })),
+  );
+
+  const layout = $derived(settings.heatmapLayout);
+
+  // Rows run Mon–Sun (both builders start weeks on Monday); the columns
+  // layout labels every other row, including the last one (Sun), so the
+  // grid's extent is clear.
   const weekdayLabels = $derived(
     [0, 1, 2, 3, 4, 5, 6].map((i) =>
       i % 2 === 0 ? getWeekdayName(i, 'short', $locale) : '',
     ),
+  );
+
+  // The months layout shows all seven narrow names above each block.
+  const narrowWeekdayLabels = $derived(
+    [0, 1, 2, 3, 4, 5, 6].map((i) => getWeekdayName(i, 'narrow', $locale)),
   );
 
   const cellTitle = (day: DayCell) =>
@@ -137,36 +153,58 @@
   {#if byDate.size === 0}
     <div class="empty-state">{$t('statistics.empty.activity')}</div>
   {:else}
-    <div class="heatmap-body">
-      <div class="weekday-labels">
-        <span class="spacer"></span>
-        {#each weekdayLabels as label}
-          <span>{label}</span>
-        {/each}
+    {#snippet dayCell(day: DayCell)}
+      <div
+        class="cell l{day.level}"
+        class:future={day.future}
+        class:outside={day.outside}
+        title={cellTitle(day)}
+      >
+        {#if day.notes > 0}
+          <span class="multi-dot" style="opacity: {dotOpacity(day.notes)}"
+          ></span>
+        {/if}
       </div>
-      <div class="heatmap-grid">
-        {#each columns as column}
-          <div class="column">
-            <span class="month-label">{column.label}</span>
-            {#each column.days as day}
-              <div
-                class="cell l{day.level}"
-                class:future={day.future}
-                class:outside={day.outside}
-                title={cellTitle(day)}
-              >
-                {#if day.notes > 0}
-                  <span
-                    class="multi-dot"
-                    style="opacity: {dotOpacity(day.notes)}"
-                  ></span>
-                {/if}
-              </div>
-            {/each}
+    {/snippet}
+
+    {#if layout === 'columns'}
+      <div class="heatmap-body">
+        <div class="weekday-labels">
+          <span class="spacer"></span>
+          {#each weekdayLabels as label}
+            <span>{label}</span>
+          {/each}
+        </div>
+        <div class="heatmap-grid">
+          {#each columns as column}
+            <div class="column">
+              <span class="month-label">{column.label}</span>
+              {#each column.days as day}
+                {@render dayCell(day)}
+              {/each}
+            </div>
+          {/each}
+        </div>
+      </div>
+    {:else}
+      <div class="months-grid">
+        {#each months as month}
+          <div class="month-block">
+            <span class="month-name">{month.label}</span>
+            <div class="month-weekdays">
+              {#each narrowWeekdayLabels as label}
+                <span>{label}</span>
+              {/each}
+            </div>
+            <div class="month-days">
+              {#each month.days as day}
+                {@render dayCell(day)}
+              {/each}
+            </div>
           </div>
         {/each}
       </div>
-    </div>
+    {/if}
     <div class="heatmap-legend">
       <span class="legend-cell l2"><span class="multi-dot"></span></span>
       {$t('statistics.heatmap.legend')}
@@ -254,8 +292,6 @@
     gap: var(--gap);
     font-size: 0.6rem;
     color: var(--text-muted);
-    /* Auto margins center the labels+grid group; unlike justify-content: center
-       they collapse to 0 on overflow so the left edge stays scrollable. */
     margin-left: auto;
   }
 
@@ -287,6 +323,44 @@
     font-size: 0.6rem;
     color: var(--text-muted);
     white-space: nowrap;
+  }
+
+  .months-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 1rem;
+  }
+
+  .month-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .month-name {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .month-weekdays,
+  .month-days {
+    display: grid;
+    grid-template-columns: repeat(7, var(--cell));
+    gap: var(--gap);
+  }
+
+  .month-weekdays {
+    font-size: 0.55rem;
+    color: var(--text-muted);
+  }
+
+  .month-weekdays span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 0.7rem;
   }
 
   .cell {
@@ -329,7 +403,7 @@
   }
 
   .future {
-    background-color: var(--bg-base);
+    background-color: rgb(0 0 0 / 0.2);
   }
 
   .outside {

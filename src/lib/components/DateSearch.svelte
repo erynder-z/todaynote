@@ -5,12 +5,12 @@
    * notes.
    */
   import type { FormattedNote, NoteDateCount } from '#lib/interfaces/notes.ts';
-  import type { DateSearchProps } from '#lib/interfaces/ui.ts';
+  import type { CalendarCell, DateSearchProps } from '#lib/interfaces/ui.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { ListNavigator } from '../stores/listNav.svelte.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
-  import { buildYearColumns } from '../utils/calendar.ts';
+  import { buildYearColumns, buildYearMonths } from '../utils/calendar.ts';
   import { dotOpacity, wordLevel } from '../utils/heatmap.ts';
   import {
     formatNoteDate,
@@ -54,28 +54,48 @@
   /** Max words per day (for color scaling). */
   const maxWords = $derived(Math.max(1, ...dateCounts.map((d) => d.wordCount)));
 
-  const columns = $derived.by(() => {
-    const cols = buildYearColumns(year, today, $locale);
-    return cols.map((col) => ({
-      label: col.label,
-      days: col.days.map((day) => {
-        const stat =
-          day.outside || day.future ? undefined : statsByDate.get(day.date);
-        const count = stat?.count ?? 0;
-        const words = stat?.wordCount ?? 0;
-        const level =
-          day.outside || day.future ? 0 : wordLevel(words, maxWords);
-        return { ...day, count, words, level };
-      }),
-    }));
-  });
+  /** Adds the day's note stats to a plain calendar cell. */
+  export const toDayCell = (day: CalendarCell) => {
+    const stat =
+      day.outside || day.future ? undefined : statsByDate.get(day.date);
+    const count = stat?.count ?? 0;
+    const words = stat?.wordCount ?? 0;
+    const level = day.outside || day.future ? 0 : wordLevel(words, maxWords);
+    return { ...day, count, words, level };
+  };
 
-  // Rows run Mon–Sun (buildYearColumns starts weeks on Monday); label every
-  // other row, including the last one (Sun), so the grid's extent is clear.
+  type SearchDayCell = ReturnType<typeof toDayCell>;
+
+  /** Week columns covering the whole displayed year, enriched with stats. */
+  const columns = $derived.by(() =>
+    buildYearColumns(year, today, $locale).map((col) => ({
+      label: col.label,
+      days: col.days.map(toDayCell),
+    })),
+  );
+
+  /** Month blocks covering the whole displayed year, enriched with stats. */
+  const months = $derived.by(() =>
+    buildYearMonths(year, today, $locale).map((month) => ({
+      label: month.label,
+      days: month.days.map(toDayCell),
+    })),
+  );
+
+  const layout = $derived(settings.heatmapLayout);
+
+  // Rows run Mon–Sun (both builders start weeks on Monday); the columns
+  // layout labels every other row, including the last one (Sun), so the
+  // grid's extent is clear.
   const weekdayLabels = $derived(
     [0, 1, 2, 3, 4, 5, 6].map((i) =>
       i % 2 === 0 ? getWeekdayName(i, 'short', $locale) : '',
     ),
+  );
+
+  // The months layout shows all seven narrow names above each block.
+  const narrowWeekdayLabels = $derived(
+    [0, 1, 2, 3, 4, 5, 6].map((i) => getWeekdayName(i, 'narrow', $locale)),
   );
 
   const cellTitle = (day: { date: string; count: number; words: number }) =>
@@ -146,24 +166,28 @@
       }
       return nav.handleKey(e);
     }
-    // Weeks are laid out as columns and weekdays as rows, so left/right
-    // move by a week and up/down by a single day.
+    // The columns layout lays weeks out as columns and weekdays as rows, so
+    // left/right move by a week and up/down by a single day. The months
+    // layout inverts this: weeks are rows and weekdays are columns within
+    // each month block.
+    const horizontalStep = layout === 'columns' ? 7 : 1;
+    const verticalStep = layout === 'columns' ? 1 : 7;
     switch (e.key) {
       case 'ArrowLeft':
         e.preventDefault();
-        moveFocus(-7);
+        moveFocus(-horizontalStep);
         return true;
       case 'ArrowRight':
         e.preventDefault();
-        moveFocus(7);
+        moveFocus(horizontalStep);
         return true;
       case 'ArrowUp':
         e.preventDefault();
-        moveFocus(-1);
+        moveFocus(-verticalStep);
         return true;
       case 'ArrowDown':
         e.preventDefault();
-        moveFocus(1);
+        moveFocus(verticalStep);
         return true;
       case 'Enter': {
         const date = focusedDate ?? localDateStr(today);
@@ -192,6 +216,16 @@
       );
       selected?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
+  });
+
+  // Keep the keyboard-focused day visible when focus moves, e.g. into another
+  // month block or outside the scrollable week strip. A no-op when the cell
+  // is already visible (also when set by mouse click).
+  $effect(() => {
+    if (!focusedDate) return;
+    document
+      .querySelector('.date-search .cell.focused')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 </script>
 
@@ -240,41 +274,63 @@
         {/if}
       </div>
     </div>
-    <div class="heatmap-body">
-      <div class="weekday-labels">
-        <span class="spacer"></span>
-        {#each weekdayLabels as label}
-          <span>{label}</span>
-        {/each}
+    {#snippet dayCell(day: SearchDayCell)}
+      <button
+        type="button"
+        class="cell l{day.level}"
+        class:future={day.future}
+        class:outside={day.outside}
+        class:selected={day.date === selectedDate}
+        class:focused={day.date === focusedDate}
+        disabled={day.outside || day.future || day.count === 0}
+        title={cellTitle(day)}
+        onclick={() => selectDay(day.date)}
+      >
+        {#if day.count > 0}
+          <span class="multi-dot" style="opacity: {dotOpacity(day.count)}"
+          ></span>
+        {/if}
+      </button>
+    {/snippet}
+
+    {#if layout === 'columns'}
+      <div class="heatmap-body">
+        <div class="weekday-labels">
+          <span class="spacer"></span>
+          {#each weekdayLabels as label}
+            <span>{label}</span>
+          {/each}
+        </div>
+        <div class="heatmap-grid">
+          {#each columns as column}
+            <div class="column">
+              <span class="month-label">{column.label}</span>
+              {#each column.days as day}
+                {@render dayCell(day)}
+              {/each}
+            </div>
+          {/each}
+        </div>
       </div>
-      <div class="heatmap-grid">
-        {#each columns as column}
-          <div class="column">
-            <span class="month-label">{column.label}</span>
-            {#each column.days as day}
-              <button
-                type="button"
-                class="cell l{day.level}"
-                class:future={day.future}
-                class:outside={day.outside}
-                class:selected={day.date === selectedDate}
-                class:focused={day.date === focusedDate}
-                disabled={day.outside || day.future || day.count === 0}
-                title={cellTitle(day)}
-                onclick={() => selectDay(day.date)}
-              >
-                {#if day.count > 0}
-                  <span
-                    class="multi-dot"
-                    style="opacity: {dotOpacity(day.count)}"
-                  ></span>
-                {/if}
-              </button>
-            {/each}
+    {:else}
+      <div class="months-grid">
+        {#each months as month}
+          <div class="month-block">
+            <span class="month-name">{month.label}</span>
+            <div class="month-weekdays">
+              {#each narrowWeekdayLabels as label}
+                <span>{label}</span>
+              {/each}
+            </div>
+            <div class="month-days">
+              {#each month.days as day}
+                {@render dayCell(day)}
+              {/each}
+            </div>
           </div>
         {/each}
       </div>
-    </div>
+    {/if}
     <div class="heatmap-legend">
       <span class="legend-cell l2"><span class="multi-dot"></span></span>
       {$t('statistics.heatmap.legend')}
@@ -469,6 +525,44 @@
     white-space: nowrap;
   }
 
+  .months-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 1rem;
+  }
+
+  .month-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .month-name {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .month-weekdays,
+  .month-days {
+    display: grid;
+    grid-template-columns: repeat(7, var(--cell));
+    gap: var(--gap);
+  }
+
+  .month-weekdays {
+    font-size: 0.55rem;
+    color: var(--text-muted);
+  }
+
+  .month-weekdays span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 0.7rem;
+  }
+
   .cell {
     width: var(--cell);
     height: var(--cell);
@@ -533,12 +627,10 @@
     background-color: var(--accent);
   }
 
-  /* Days in the future: visible but gray. */
   .future {
-    background-color: var(--bg-base);
+    background-color: rgb(0 0 0 / 0.2);
   }
 
-  /* Days outside the displayed year (edge weeks): keep the slot, hide the cell. */
   .outside {
     visibility: hidden;
   }

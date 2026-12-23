@@ -163,3 +163,8 @@ export interface CalendarColumn {
 	label: string;
 	days: CalendarCell[];
 }
+
+export interface CalendarMonth {
+	label: string;
+	days: CalendarCell[];
+}

@@ -27,6 +27,7 @@ export class SettingsStore {
 	identiconStyle = $state<"dotmatrix" | "round" | "none">("dotmatrix");
 	threadShortcutsMode = $state<"navigation" | "actions">("navigation");
 	dateFormatStyle = $state<"medium" | "narrow">("medium");
+	heatmapLayout = $state<"columns" | "months">("columns");
 	textCopyMode = $state<"plain" | "markdown">("markdown");
 	floatingToolbarEnabled = $state(true);
 	allowManualNoteCreation = $state(true);
@@ -60,6 +61,7 @@ export class SettingsStore {
 			identiconStyle: this.identiconStyle,
 			threadShortcutsMode: this.threadShortcutsMode,
 			dateFormatStyle: this.dateFormatStyle,
+			heatmapLayout: this.heatmapLayout,
 			textCopyMode: this.textCopyMode,
 			floatingToolbarEnabled: this.floatingToolbarEnabled,
 			allowManualNoteCreation: this.allowManualNoteCreation,
@@ -200,6 +202,17 @@ export class SettingsStore {
 			return await this.save({ dateFormatStyle: style });
 
 		this.dateFormatStyle = style;
+		return true;
+	}
+
+	/**
+	 * Granular setter for the activity heatmap layout that handles conditional persistence.
+	 */
+	async saveHeatmapLayout(layout: "columns" | "months"): Promise<boolean> {
+		if (this.rememberSettings)
+			return await this.save({ heatmapLayout: layout });
+
+		this.heatmapLayout = layout;
 		return true;
 	}
 
