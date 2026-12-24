@@ -1,5 +1,6 @@
 import { type Editor, editorViewCtx, parserCtx } from "@milkdown/kit/core";
 import { NodeSelection, Selection } from "@milkdown/kit/prose/state";
+import { sessionState } from "../stores/sessionState.svelte.ts";
 
 /**
  * Service class for Milkdown editor operations.
@@ -9,6 +10,14 @@ export class EditorService {
 	constructor(private editor: Editor) {}
 
 	private updateTimeout: ReturnType<typeof setTimeout> | null = null;
+
+	/**
+	 * Focuses the editor view only when no popup is active.
+	 * Prevents the editor from stealing focus back while a modal is open.
+	 */
+	private safeFocus(view: { focus: () => void }) {
+		if (sessionState.activePopup === null) view.focus();
+	}
 
 	/**
 	 * Directs the editor to a specific thread by index.
@@ -58,7 +67,7 @@ export class EditorService {
 				}
 			});
 
-			view.focus();
+			this.safeFocus(view);
 		});
 	}
 
@@ -95,10 +104,10 @@ export class EditorService {
 					tr = tr.insert(tr.doc.content.size, paragraph);
 				}
 
-				// Position cursor at end and focus
+				// Position cursor at end and focus (only when no popup is open)
 				const selection = Selection.atEnd(tr.doc);
 				view.dispatch(tr.setSelection(selection));
-				view.focus();
+				this.safeFocus(view);
 
 				requestAnimationFrame(() => {
 					view.dom.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -194,10 +203,10 @@ export class EditorService {
 	}
 
 	/**
-	 * Focuses the editor instance.
+	 * Focuses the editor instance (only when no popup is active).
 	 */
 	focus() {
-		this.editor.action((ctx) => ctx.get(editorViewCtx).focus());
+		this.editor.action((ctx) => this.safeFocus(ctx.get(editorViewCtx)));
 	}
 
 	/**
@@ -216,7 +225,7 @@ export class EditorService {
 	focusEnd() {
 		this.editor.action((ctx) => {
 			const view = ctx.get(editorViewCtx);
-			view.focus();
+			this.safeFocus(view);
 			const tr = view.state.tr;
 			const selection = Selection.atEnd(tr.doc);
 			view.dispatch(tr.setSelection(selection));
