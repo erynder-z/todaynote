@@ -5,6 +5,7 @@
   import { fade, scale } from 'svelte/transition';
   import type { SelectionFloatingAnchorProps } from '#lib/interfaces/editor.ts';
   import { sessionState } from '#lib/stores/sessionState.svelte.ts';
+  import { rafCoalesce } from '#lib/utils/rafCoalesce.ts';
 
   let {
     children,
@@ -217,9 +218,6 @@
     if (rect.bottom < 0 || rect.top > viewportHeight) visible = false;
   };
 
-  let selectionRaf = 0;
-  let repositionRaf = 0;
-
   /**
    * Runs the actual selection-change logic. On Linux this is coalesced to at
    * most one run per animation frame: selectionchange fires very frequently
@@ -294,19 +292,13 @@
     if (visible) visible = false;
   };
 
+  const { schedule: scheduleSelectionChange, cancel: cancelSelection } =
+    rafCoalesce(runSelectionChange);
+
   const handleSelectionChange = () => {
     const domSelection = window.getSelection();
     if (domSelection?.isCollapsed && !linkInputActive && !visible) return;
-
-    if (!sessionState.isLinux) {
-      runSelectionChange();
-      return;
-    }
-    if (selectionRaf) return;
-    selectionRaf = requestAnimationFrame(() => {
-      selectionRaf = 0;
-      runSelectionChange();
-    });
+    scheduleSelectionChange();
   };
 
   const repositionToolbar = () => {
@@ -319,17 +311,12 @@
   /**
    * Repositioning handler for scroll and resize events. On Linux, coalesce to one reposition per frame.
    */
+  const { schedule: scheduleReposition, cancel: cancelReposition } =
+    rafCoalesce(repositionToolbar);
+
   const handleScrollOrResize = () => {
     if (!visible) return;
-    if (!sessionState.isLinux) {
-      repositionToolbar();
-      return;
-    }
-    if (repositionRaf) return;
-    repositionRaf = requestAnimationFrame(() => {
-      repositionRaf = 0;
-      repositionToolbar();
-    });
+    scheduleReposition();
   };
 
   /**
@@ -430,8 +417,8 @@
       window.removeEventListener('mouseup', handleMouseUp);
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('keyup', handleKeyUp);
-      if (selectionRaf) cancelAnimationFrame(selectionRaf);
-      if (repositionRaf) cancelAnimationFrame(repositionRaf);
+      cancelSelection();
+      cancelReposition();
     };
   });
 </script>

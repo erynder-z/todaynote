@@ -6,9 +6,9 @@
   import type { EditorState } from '@milkdown/kit/prose/state';
   import type { NoteFormatterProps } from '#lib/interfaces/editor.ts';
   import { inputManager } from '#lib/stores/input.svelte.ts';
-  import { sessionState } from '#lib/stores/sessionState.svelte.ts';
   import { settings } from '#lib/stores/settings.svelte.ts';
   import { t } from '#lib/utils/i18n.ts';
+  import { rafCoalesce } from '#lib/utils/rafCoalesce.ts';
   import { useShortcuts } from '#lib/utils/shortcuts.ts';
   import LinkInputForm from './LinkInputForm.svelte';
   import ToolbarButton from './ToolbarButton.svelte';
@@ -354,8 +354,6 @@
 
   // Listen to window level selection changes to keep format highlights updated while visible
   $effect(() => {
-    let raf = 0;
-
     const runUpdate = () => {
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed) {
@@ -363,23 +361,12 @@
       }
     };
 
-    // On Linux, coalesce to one update per frame.
-    const handleSelectionUpdate = () => {
-      if (!sessionState.isLinux) {
-        runUpdate();
-        return;
-      }
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        runUpdate();
-      });
-    };
+    const { schedule: handleSelectionUpdate, cancel } = rafCoalesce(runUpdate);
 
     document.addEventListener('selectionchange', handleSelectionUpdate);
     return () => {
       document.removeEventListener('selectionchange', handleSelectionUpdate);
-      if (raf) cancelAnimationFrame(raf);
+      cancel();
     };
   });
 
