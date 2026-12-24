@@ -123,9 +123,7 @@
 
       // Update the session state with the new content
       if (result) {
-        // Force a refresh by creating a new object with the same data
-        const newContent = JSON.parse(JSON.stringify(result));
-        sessionState.todayNoteContent = newContent;
+        sessionState.todayNoteContent = result;
         const updatedThread = result.threads.find(
           (t) => t.id === currentThread.id,
         );
@@ -155,11 +153,7 @@
       );
 
       // Update the session state with the new content
-      if (result) {
-        // Force a refresh by creating a new object with the same data
-        const newContent = JSON.parse(JSON.stringify(result));
-        sessionState.todayNoteContent = newContent;
-      }
+      if (result) sessionState.todayNoteContent = result;
 
       closeMenu();
     } catch (error) {
@@ -226,10 +220,11 @@
             viewBox="0 -960 960 960"
             width="1.2rem"
             fill="currentColor"
-            ><path
-              d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z"
-            /></svg
           >
+            <path
+              d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z"
+            />
+          </svg>
         {:else}
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -237,14 +232,16 @@
             viewBox="0 -960 960 960"
             width="1.2rem"
             fill="currentColor"
-            ><g
+          >
+            <g
               data-fr-wrap="1"
               transform="translate(480 -480) rotate(45) translate(-480 480)"
-              ><path
+            >
+              <path
                 d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Zm-286 80h252l-46-46v-314H400v314l-46 46Zm126 0Z"
-              /></g
-            ></svg
-          >
+              />
+            </g>
+          </svg>
         {/if}
       </ThreadOptionButton>
 
@@ -261,10 +258,11 @@
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 -960 960 960"
           fill="currentColor"
-          ><path
-            d="M760-600q-57 0-99-34t-56-86H354q-11 42-41.5 72.5T240-606v251q52 14 86 56t34 99q0 66-47 113T200-40q-66 0-113-47T40-200q0-57 34-99t86-56v-251q-52-14-86-56t-34-98q0-66 47-113t113-47q56 0 98 34t56 86h251q14-52 56-86t99-34q66 0 113 47t47 113q0 66-47 113t-113 47ZM200-120q33 0 56.5-24t23.5-56q0-33-23.5-56.5T200-280q-32 0-56 23.5T120-200q0 32 24 56t56 24Zm0-560q33 0 56.5-23.5T280-760q0-33-23.5-56.5T200-840q-32 0-56 23.5T120-760q0 33 24 56.5t56 23.5ZM760-40q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113T760-40Zm0-80q33 0 56.5-24t23.5-56q0-33-23.5-56.5T760-280q-33 0-56.5 23.5T680-200q0 32 23.5 56t56.5 24Zm0-560q33 0 56.5-23.5T840-760q0-33-23.5-56.5T760-840q-33 0-56.5 23.5T680-760q0 33 23.5 56.5T760-680ZM200-200Zm0-560Zm560 560Zm0-560Z"
-          /></svg
         >
+          <path
+            d="M760-600q-57 0-99-34t-56-86H354q-11 42-41.5 72.5T240-606v251q52 14 86 56t34 99q0 66-47 113T200-40q-66 0-113-47T40-200q0-57 34-99t86-56v-251q-52-14-86-56t-34-98q0-66 47-113t113-47q56 0 98 34t56 86h251q14-52 56-86t99-34q66 0 113 47t47 113q0 66-47 113t-113 47ZM200-120q33 0 56.5-24t23.5-56q0-33-23.5-56.5T200-280q-32 0-56 23.5T120-200q0 32 24 56t56 24Zm0-560q33 0 56.5-23.5T280-760q0-33-23.5-56.5T200-840q-32 0-56 23.5T120-760q0 33 24 56.5t56 23.5ZM760-40q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113T760-40Zm0-80q33 0 56.5-24t23.5-56q0-33-23.5-56.5T760-280q-33 0-56.5 23.5T680-200q0 32 23.5 56t56.5 24Zm0-560q33 0 56.5-23.5T840-760q0-33-23.5-56.5T760-840q-33 0-56.5 23.5T680-760q0 33 23.5 56.5T760-680ZM200-200Zm0-560Zm560 560Zm0-560Z"
+          />
+        </svg>
       </ThreadOptionButton>
 
       <ThreadOptionButton
@@ -282,10 +280,11 @@
           viewBox="0 -960 960 960"
           width="1.2rem"
           fill="currentColor"
-          ><path
-            d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"
-          /></svg
         >
+          <path
+            d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"
+          />
+        </svg>
       </ThreadOptionButton>
 
       <ThreadOptionButton
@@ -300,10 +299,11 @@
           viewBox="0 -960 960 960"
           width="1.2rem"
           fill="currentColor"
-          ><path
-            d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"
-          /></svg
         >
+          <path
+            d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"
+          />
+        </svg>
       </ThreadOptionButton>
     </div>
   </div>
