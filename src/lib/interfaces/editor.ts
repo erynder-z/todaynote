@@ -71,3 +71,22 @@ export interface LinkInputFormProps {
 	onApply: (url: string) => void;
 	onCancel: () => void;
 }
+
+export interface FloatingPositionOptions {
+	anchorRect: DOMRect;
+	floatingWidth: number;
+	floatingHeight: number;
+	viewportWidth: number;
+	viewportHeight: number;
+	safeMargin?: number;
+	spacing?: number;
+	horizontalAlign?: "left" | "center";
+	preferBelow?: boolean;
+}
+
+export interface FloatingPositionResult {
+	x: number;
+	y: number;
+	positionBelow: boolean;
+	offscreen: boolean;
+}

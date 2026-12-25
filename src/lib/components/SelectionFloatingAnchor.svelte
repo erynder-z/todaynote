@@ -5,6 +5,7 @@
   import { fade, scale } from 'svelte/transition';
   import type { SelectionFloatingAnchorProps } from '#lib/interfaces/editor.ts';
   import { sessionState } from '#lib/stores/sessionState.svelte.ts';
+  import { computeFloatingPosition } from '#lib/utils/floatingPosition.ts';
   import { rafCoalesce } from '#lib/utils/rafCoalesce.ts';
 
   let {
@@ -17,7 +18,6 @@
   let visible = $state(false);
   let x = $state(0);
   let y = $state(0);
-  let positionBelow = $state(false);
   let container: HTMLDivElement | null = $state(null);
 
   let isSelecting = $state(false);
@@ -178,44 +178,25 @@
     }
 
     const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
 
-    // Use measured container dimensions if available, otherwise fall back to defaults
-    const width = container ? container.offsetWidth : 250;
-    const height = container ? container.offsetHeight : 40;
+    const result = computeFloatingPosition({
+      anchorRect: range.getBoundingClientRect(),
+      floatingWidth: container ? container.offsetWidth : 250,
+      floatingHeight: container ? container.offsetHeight : 40,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      spacing: 8,
+      horizontalAlign: 'center',
+      preferBelow: false,
+    });
 
-    // Center horizontally above selection
-    const idealX = rect.left + rect.width / 2;
-
-    const safeMargin = 12;
-    const minX = width / 2 + safeMargin;
-    const maxX = viewportWidth - width / 2 - safeMargin;
-
-    if (maxX < minX) {
-      x = viewportWidth / 2;
-    } else {
-      x = Math.max(minX, Math.min(idealX, maxX));
+    if (result.offscreen) {
+      visible = false;
+      return;
     }
 
-    // Determine vertical placement: prefer above selection, fallback below
-    const spacing = 8;
-    const spaceAbove = rect.top - safeMargin;
-    const spaceNeeded = height + spacing;
-
-    if (spaceAbove < spaceNeeded) {
-      // Place below
-      y = rect.bottom + spacing;
-      positionBelow = true;
-    } else {
-      // Place above
-      y = rect.top - spacing;
-      positionBelow = false;
-    }
-
-    // Hide if selection rect itself is completely scrolled out of the viewport
-    if (rect.bottom < 0 || rect.top > viewportHeight) visible = false;
+    x = result.x;
+    y = result.y;
   };
 
   /**
@@ -426,9 +407,7 @@
 {#if visible}
   <div
     class="floating-toolbar-wrapper"
-    style="--toolbar-x: {x}px; --toolbar-y: {y}px; --toolbar-translate-y: {positionBelow
-      ? '0%'
-      : '-100%'};"
+    style="--toolbar-x: {x}px; --toolbar-y: {y}px;"
   >
     <div
       bind:this={container}
@@ -451,8 +430,7 @@
     z-index: 1000;
     left: 0;
     top: 0;
-    transform: translate(var(--toolbar-x), var(--toolbar-y)) translateX(-50%)
-      translateY(var(--toolbar-translate-y, -100%));
+    transform: translate(var(--toolbar-x), var(--toolbar-y)) translateX(-50%);
     pointer-events: none;
     margin: 0;
   }

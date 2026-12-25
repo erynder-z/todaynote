@@ -15,6 +15,7 @@
   import type { Editor } from '@milkdown/kit/core';
   import { editorViewCtx } from '@milkdown/kit/core';
   import type { ImageSizeMenuProps } from '#lib/interfaces/editor.ts';
+  import { computeFloatingPosition } from '../utils/floatingPosition.ts';
   import { t } from '../utils/i18n.ts';
   import {
     IMAGE_ALIGNS,
@@ -26,9 +27,6 @@
 
   let { container, instance }: ImageSizeMenuProps = $props();
 
-  /** Distance kept between the menu and the viewport edges / the image. */
-  const SAFE_MARGIN = 12;
-  const SPACING = 6;
   /** Fallback menu size used before the element can be measured. */
   const FALLBACK_WIDTH = 230;
   const FALLBACK_HEIGHT = 118;
@@ -93,37 +91,21 @@
       return;
     }
 
-    const rect = anchor.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    const result = computeFloatingPosition({
+      anchorRect: anchor.getBoundingClientRect(),
+      floatingWidth: menuEl?.offsetWidth ?? FALLBACK_WIDTH,
+      floatingHeight: menuEl?.offsetHeight ?? FALLBACK_HEIGHT,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
 
-    if (rect.bottom < 0 || rect.top > viewportHeight) {
+    if (result.offscreen) {
       menu = null;
       return;
     }
 
-    const menuWidth = menuEl?.offsetWidth ?? FALLBACK_WIDTH;
-    const menuHeight = menuEl?.offsetHeight ?? FALLBACK_HEIGHT;
-
-    // Keep the menu horizontally inside the viewport, left-aligned with
-    // the image where possible.
-    const maxX = viewportWidth - menuWidth - SAFE_MARGIN;
-    menuX =
-      maxX < SAFE_MARGIN
-        ? Math.max(SAFE_MARGIN, (viewportWidth - menuWidth) / 2)
-        : Math.max(SAFE_MARGIN, Math.min(rect.left, maxX));
-
-    // Prefer below the image, flip above when there is not enough room.
-    const belowY = rect.bottom + SPACING;
-    if (belowY + menuHeight <= viewportHeight - SAFE_MARGIN) {
-      menuY = belowY;
-    } else {
-      const aboveY = rect.top - menuHeight - SPACING;
-      menuY =
-        aboveY >= SAFE_MARGIN
-          ? aboveY
-          : Math.max(SAFE_MARGIN, viewportHeight - menuHeight - SAFE_MARGIN);
-    }
+    menuX = result.x;
+    menuY = result.y;
   };
 
   /**
