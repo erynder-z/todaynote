@@ -3,9 +3,10 @@
    * Component for displaying aggregated content (threads) from multiple notes.
    */
   import { onDestroy } from 'svelte';
-  import { sessionState, settings, t, toast } from '#lib';
+  import { sessionState, settings, t } from '#lib';
   import type { ThreadAggregationItem } from '#lib/interfaces/notes.ts';
   import { locale, noteDateKey } from '#lib/utils/i18n.ts';
+  import { openNoteByFilename } from '#lib/utils/noteOpener.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { useShortcuts } from '#lib/utils/shortcuts.ts';
   import { aggregationItemPlugin } from '../plugins/aggregationItemPlugin.ts';
@@ -151,23 +152,6 @@ ${item.content}`;
   };
 
   /**
-   * Opens the original note
-   */
-  const openOriginalNote = async (filename: string, threadId: string) => {
-    if (!settings.notesFolder) return;
-    const path = `${settings.notesFolder}/${filename}`;
-    const content = await notesService.readNoteContent(path);
-    if (content !== null) {
-      sessionState.todayNotePath = path;
-      sessionState.todayNoteContent = content;
-      sessionState.pendingThreadJump = threadId;
-      sessionState.activePopup = null;
-    } else {
-      toast.error($t('notes.error.load'));
-    }
-  };
-
-  /**
    * Opens the original note for an internal entry link. The link URL is
    * fake; the surrounding .aggregation-list-item wrapper carries the target
    * note in its data attributes. Returns true when the event was handled.
@@ -183,7 +167,10 @@ ${item.content}`;
     const filename = item?.getAttribute('data-filename');
     if (!filename) return false;
 
-    void openOriginalNote(filename, item?.getAttribute('data-thread-id') ?? '');
+    void openNoteByFilename(
+      filename,
+      item?.getAttribute('data-thread-id') ?? '',
+    );
     return true;
   };
 

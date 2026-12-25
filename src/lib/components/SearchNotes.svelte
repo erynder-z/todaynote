@@ -11,6 +11,7 @@
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
   import type { ShortcutHint } from '#lib/interfaces/ui.ts';
+  import { openNoteByFilename } from '#lib/utils/noteOpener.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { parseGeneralQuery } from '#lib/utils/search.ts';
   import { inputManager } from '../stores/input.svelte.ts';
@@ -223,23 +224,6 @@
     }
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(performSearch, 200);
-  };
-
-  /**
-   * Opens the note with the given filename and makes it the active note.
-   */
-  const openNoteByFilename = async (filename: string) => {
-    if (!settings.notesFolder) return;
-    const path = `${settings.notesFolder}/${filename}`;
-    const content = await notesService.readNoteContent(path);
-    if (content !== null) {
-      sessionState.todayNotePath = path;
-      sessionState.todayNoteContent = content;
-      sessionState.pendingThreadJump = null;
-      sessionState.activePopup = null;
-    } else {
-      toast.error($t('notes.error.load'));
-    }
   };
 
   /**
