@@ -1,15 +1,20 @@
 <script lang="ts">
   import { editorViewCtx, serializerCtx } from '@milkdown/kit/core';
   import type { Ctx } from '@milkdown/kit/ctx';
-  import { lift, toggleMark, wrapIn } from '@milkdown/kit/prose/commands';
-  import type { Mark, Node as PMNode } from '@milkdown/kit/prose/model';
-  import type { EditorState } from '@milkdown/kit/prose/state';
+  import { toggleMark } from '@milkdown/kit/prose/commands';
   import type { NoteFormatterProps } from '#lib/interfaces/editor.ts';
   import { inputManager } from '#lib/stores/input.svelte.ts';
   import { settings } from '#lib/stores/settings.svelte.ts';
+  import { toggleBlockquoteFormatting } from '#lib/utils/blockquote.ts';
+  import { serializeSelection } from '#lib/utils/clipboard.ts';
+  import { toggleCodeFormatting } from '#lib/utils/codeFormatting.ts';
+  import {
+    EDITOR_SCOPE,
+    useFormatterShortcuts,
+  } from '#lib/utils/formatterShortcuts.svelte.ts';
   import { t } from '#lib/utils/i18n.ts';
   import { rafCoalesce } from '#lib/utils/rafCoalesce.ts';
-  import { useShortcuts } from '#lib/utils/shortcuts.ts';
+  import { computeSelectionState } from '#lib/utils/selectionState.ts';
   import LinkInputForm from './LinkInputForm.svelte';
   import ToolbarButton from './ToolbarButton.svelte';
 
@@ -31,22 +36,6 @@
   let linkUrl = $state('');
 
   /**
-   * Finds the first link mark in a given range
-   */
-  const findLinkMarkInRange = (
-    state: EditorState,
-    from: number,
-    to: number,
-  ) => {
-    let found: Mark | null = null;
-    state.doc.nodesBetween(from, to, (node: PMNode) => {
-      const m = node.marks.find((m: Mark) => m.type.name === 'link');
-      if (m) found = m;
-    });
-    return found;
-  };
-
-  /**
    * Updates state of marks in the current selection
    */
   const updateSelectionState = () => {
@@ -54,52 +43,15 @@
     try {
       editorInstance.action((ctx: Ctx) => {
         const view = ctx.get(editorViewCtx);
-        const { state } = view;
-        const { from, to, $from: fromPos } = state.selection;
-
-        const strong = state.schema.marks.strong;
-        const emphasis = state.schema.marks.emphasis;
-        const strike_through = state.schema.marks.strike_through;
-        const inlineCode = state.schema.marks.inlineCode;
-        const link = state.schema.marks.link;
-
-        isBold = strong
-          ? state.doc.rangeHasMark(from, to, strong) ||
-            fromPos.marks().some((m: Mark) => m.type.name === 'strong')
-          : false;
-        isItalic = emphasis
-          ? state.doc.rangeHasMark(from, to, emphasis) ||
-            fromPos.marks().some((m: Mark) => m.type.name === 'emphasis')
-          : false;
-        isStrikethrough = strike_through
-          ? state.doc.rangeHasMark(from, to, strike_through) ||
-            fromPos.marks().some((m: Mark) => m.type.name === 'strike_through')
-          : false;
-        const codeBlock = state.schema.nodes.code_block;
-        const blockquote = state.schema.nodes.blockquote;
-        const isInInlineCode = inlineCode
-          ? state.doc.rangeHasMark(from, to, inlineCode) ||
-            fromPos.marks().some((m: Mark) => m.type.name === 'inlineCode')
-          : false;
-        const isInCodeBlock = codeBlock
-          ? fromPos.parent.type === codeBlock
-          : false;
-        isCode = isInInlineCode || isInCodeBlock;
-        isQuote = blockquote ? isInBlockquote(state) : false;
-        isLink = link
-          ? state.doc.rangeHasMark(from, to, link) ||
-            fromPos.marks().some((m: Mark) => m.type.name === 'link')
-          : false;
-
-        // Extract active link URL if we're not currently editing it
+        const result = computeSelectionState(view.state, showLinkInput);
+        isBold = result.isBold;
+        isItalic = result.isItalic;
+        isStrikethrough = result.isStrikethrough;
+        isCode = result.isCode;
+        isQuote = result.isQuote;
+        isLink = result.isLink;
         if (!showLinkInput) {
-          const linkMark = link
-            ? fromPos.marks().find((m: Mark) => m.type.name === 'link') ||
-              (from !== to && state.doc.rangeHasMark(from, to, link)
-                ? findLinkMarkInRange(state, from, to)
-                : null)
-            : null;
-          linkUrl = linkMark ? linkMark.attrs.href || '' : '';
+          linkUrl = result.linkUrl;
         }
       });
     } catch (e) {
@@ -133,64 +85,10 @@
 
     editorInstance.action((ctx: Ctx) => {
       const view = ctx.get(editorViewCtx);
-      const { state, dispatch } = view;
-      const { from, to, $from: fromPos } = state.selection;
-
-      const codeBlockType = state.schema.nodes.code_block;
-      const inlineCodeType = state.schema.marks.inlineCode;
-      const paragraphType = state.schema.nodes.paragraph;
-
-      const isInCodeBlock =
-        codeBlockType && fromPos.parent.type === codeBlockType;
-
-      if (isInCodeBlock) {
-        if (paragraphType) {
-          const codeBlockNode = fromPos.parent;
-          const textContent = codeBlockNode.textContent;
-          const lines = textContent.split('\n');
-          const paragraphNodes = lines.map((line) => {
-            const textNode = line ? state.schema.text(line) : null;
-            return paragraphType.create(null, textNode);
-          });
-          const startPos = fromPos.before();
-          const endPos = fromPos.after();
-          const tr = state.tr.replaceWith(startPos, endPos, paragraphNodes);
-          dispatch(tr);
-        }
-      } else {
-        const text = state.doc.textBetween(from, to, '\n');
-        const isMultiLine =
-          text.includes('\n') || fromPos.parent !== state.selection.$to.parent;
-
-        if (isMultiLine && codeBlockType) {
-          const textNode = text ? state.schema.text(text) : null;
-          const newCodeBlockNode = codeBlockType.create(null, textNode);
-          const tr = state.tr.replaceSelectionWith(newCodeBlockNode);
-          dispatch(tr);
-        } else if (inlineCodeType) {
-          toggleMark(inlineCodeType)(state, dispatch);
-        }
-      }
-
+      toggleCodeFormatting(view.state, view.dispatch);
       view.focus();
       updateSelectionState();
     });
-  };
-
-  /**
-   * Checks if the selection is inside a blockquote
-   */
-  const isInBlockquote = (state: EditorState): boolean => {
-    const { $from: fromPos } = state.selection;
-    const blockquoteType = state.schema.nodes.blockquote;
-    if (!blockquoteType) return false;
-
-    for (let depth = fromPos.depth; depth > 0; depth--) {
-      if (fromPos.node(depth).type === blockquoteType) {
-        return true;
-      }
-    }
-    return false;
   };
 
   /**
@@ -201,18 +99,7 @@
 
     editorInstance.action((ctx: Ctx) => {
       const view = ctx.get(editorViewCtx);
-      const { state, dispatch } = view;
-      const blockquoteType = state.schema.nodes.blockquote;
-      if (!blockquoteType) return;
-
-      const inQuote = isInBlockquote(state);
-
-      if (inQuote) {
-        lift(state, dispatch);
-      } else {
-        wrapIn(blockquoteType)(state, dispatch);
-      }
-
+      toggleBlockquoteFormatting(view.state, view.dispatch);
       view.focus();
       updateSelectionState();
     });
@@ -280,22 +167,13 @@
 
     editorInstance.action(async (ctx: Ctx) => {
       const view = ctx.get(editorViewCtx);
-      const { state } = view;
-      const { from, to } = state.selection;
-
-      if (from === to) return;
-
-      let text: string;
-
-      if (settings.textCopyMode === 'markdown') {
-        const serializer = ctx.get(serializerCtx);
-        const slice = state.doc.slice(from, to);
-        const doc = state.schema.topNodeType.create(null, slice.content);
-        text = serializer(doc);
-      } else {
-        text = state.doc.textBetween(from, to, '\n');
-      }
-
+      const serializer = ctx.get(serializerCtx);
+      const text = serializeSelection(
+        view.state,
+        serializer,
+        settings.textCopyMode,
+      );
+      if (text === null) return;
       await navigator.clipboard.writeText(text);
     });
   };
@@ -335,7 +213,7 @@
 
   const handleToggleLink = (): boolean => {
     if (!editorInstance) return false;
-    inputManager.activateScope(editorScope);
+    inputManager.activateScope(EDITOR_SCOPE);
     showLinkInput = true;
     onLinkInputActive?.(true);
     return true;
@@ -370,103 +248,19 @@
     };
   });
 
-  // Register scoped shortcuts for editor formatting
-  // These only work when the editor has focus
-  const editorScope = 'editor-formatting';
-  const toolbarScope = 'toolbar-visible';
-
-  // Central Escape handler for the formatter
-  const handleEscape = (e: KeyboardEvent) => {
-    if (!showLinkInput) {
-      // If link input is not open, hide the toolbar
+  // Set up scoped shortcuts and scope activation
+  useFormatterShortcuts({
+    getEditorInstance: () => editorInstance,
+    getShowLinkInput: () => showLinkInput,
+    getVisible: () => visible,
+    onHideToolbar: () => {
       if (anchor) {
-        e.preventDefault();
         anchor.hide();
+        return true;
       }
-    }
-    // If link input is open, the input's own keydown handler will handle it
-  };
-
-  // Track editor focus to activate/deactivate editor scope
-  $effect(() => {
-    if (!editorInstance) return;
-
-    const view = editorInstance.ctx.get(editorViewCtx);
-    const dom = view.dom;
-
-    const handleFocus = () => inputManager.activateScope(editorScope);
-    const handleBlur = () => {
-      if (showLinkInput) return;
-
-      inputManager.deactivateScope(editorScope);
-    };
-
-    const handleDocumentKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleEscape(e);
-      }
-    };
-
-    dom.addEventListener('focus', handleFocus, { capture: true });
-    dom.addEventListener('blur', handleBlur, { capture: true });
-    document.addEventListener('keydown', handleDocumentKeyDown, {
-      capture: true,
-    });
-
-    // Check initial focus state
-    if (
-      document.activeElement === dom ||
-      dom.contains(document.activeElement)
-    ) {
-      inputManager.activateScope(editorScope);
-    }
-
-    return () => {
-      dom.removeEventListener('focus', handleFocus, { capture: true });
-      dom.removeEventListener('blur', handleBlur, { capture: true });
-      document.removeEventListener('keydown', handleDocumentKeyDown, {
-        capture: true,
-      });
-      inputManager.deactivateScope(editorScope);
-      inputManager.deactivateScope(toolbarScope);
-    };
-  });
-
-  // Keep editor scope active while link input is visible
-  $effect(() => {
-    if (showLinkInput) {
-      inputManager.activateScope(editorScope);
-      return () => {
-        // When link input is hidden, check if editor still has focus
-        if (editorInstance) {
-          const view = editorInstance.ctx.get(editorViewCtx);
-          if (
-            document.activeElement === view.dom ||
-            view.dom.contains(document.activeElement)
-          ) {
-            inputManager.activateScope(editorScope);
-          } else {
-            inputManager.deactivateScope(editorScope);
-          }
-        }
-      };
-    }
-  });
-
-  // Activate toolbar scope only when toolbar is visible
-  $effect(() => {
-    if (visible) {
-      inputManager.activateScope(toolbarScope);
-      return () => {
-        inputManager.deactivateScope(toolbarScope);
-      };
-    }
-  });
-
-  // Register scoped shortcuts for editor formatting (only work when toolbar is visible)
-  useShortcuts(
-    toolbarScope,
-    {
+      return false;
+    },
+    toolbarHandlers: {
       toggleBold: handleToggleBold,
       toggleItalic: handleToggleItalic,
       toggleStrikethrough: handleToggleStrikethrough,
@@ -474,17 +268,10 @@
       toggleBlockquote: handleToggleBlockquote,
       toggleLink: handleToggleLink,
     },
-    false,
-  );
-
-  // Register editor-only shortcuts (work when editor has focus, regardless of toolbar)
-  useShortcuts(
-    editorScope,
-    {
+    editorHandlers: {
       copySelection: handleCopySelection,
     },
-    false,
-  );
+  });
 </script>
 
 {#if showLinkInput}
