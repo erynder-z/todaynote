@@ -1,12 +1,8 @@
 <script lang="ts">
-  import { editorViewCtx } from '@milkdown/kit/core';
-  import type { Ctx } from '@milkdown/kit/ctx';
-  import { NodeSelection } from '@milkdown/kit/prose/state';
   import { fade, scale } from 'svelte/transition';
   import type { SelectionFloatingAnchorProps } from '#lib/interfaces/editor.ts';
   import { sessionState } from '#lib/stores/sessionState.svelte.ts';
-  import { computeFloatingPosition } from '#lib/utils/floatingPosition.ts';
-  import { rafCoalesce } from '#lib/utils/rafCoalesce.ts';
+  import { SelectionTracker } from '#lib/utils/selectionTracker.svelte.ts';
 
   let {
     children,
@@ -15,399 +11,30 @@
     editorInstance,
   }: SelectionFloatingAnchorProps = $props();
 
-  let visible = $state(false);
-  let x = $state(0);
-  let y = $state(0);
   let container: HTMLDivElement | null = $state(null);
 
-  let isSelecting = $state(false);
-  let isKeyboardSelecting = $state(false);
-
-  // Track dismissed selections to prevent toolbar from reappearing immediately
-  let dismissedSelectionKey = $state('');
-
-  /**
-   * Gets the current ProseMirror selection and generates a unique key
-   */
-  const getCurrentSelectionKey = (): string => {
-    if (!editorInstance) return '';
-
-    try {
-      let key = '';
-      editorInstance.action((ctx: Ctx) => {
-        const view = ctx.get(editorViewCtx);
-        const { from, to } = view.state.selection;
-        key = `${from}:${to}`;
-      });
-      return key;
-    } catch (e) {
-      console.warn('Failed to get current selection key:', e);
-      return '';
-    }
-  };
+  const tracker = new SelectionTracker({
+    getEditorInstance: () => editorInstance,
+    getEditorWrapperClass: () => editorWrapperClass,
+    getLinkInputActive: () => linkInputActive,
+    getContainer: () => container,
+  });
 
   /**
    * Public method to hide the toolbar and mark current selection as dismissed
-   * Uses ProseMirror's selection for stable identification
    */
-  export const hide = () => {
-    dismissedSelectionKey = getCurrentSelectionKey();
-    visible = false;
-  };
+  export const hide = () => tracker.hide();
 
   /**
    * Public method to show the toolbar
    */
-  export const show = () => {
-    // Clear dismissed selection when explicitly showing
-    dismissedSelectionKey = '';
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed && isSelectionInEditor(selection)) {
-      positionToolbar(selection);
-      visible = true;
-    }
-  };
-
-  /**
-   * Checks if a DOM node is inside the editor wrapper.
-   */
-  const isNodeInEditor = (node: Node | null): boolean => {
-    let curr = node;
-    while (curr) {
-      if (
-        curr instanceof HTMLElement &&
-        curr.classList.contains(editorWrapperClass)
-      )
-        return true;
-
-      curr = curr.parentNode;
-    }
-    return false;
-  };
-
-  /**
-   * Checks if a DOM node is inside a thread marker.
-   */
-  const isNodeInThreadMarker = (node: Node | null): boolean => {
-    let curr = node;
-    while (curr) {
-      if (
-        curr instanceof HTMLElement &&
-        curr.classList.contains('thread-marker')
-      )
-        return true;
-
-      curr = curr.parentNode;
-    }
-    return false;
-  };
-
-  /**
-   * Checks if the selection is inside the Milkdown editor.
-   */
-  const isSelectionInEditor = (selection: Selection | null): boolean => {
-    return !!selection?.anchorNode && isNodeInEditor(selection.anchorNode);
-  };
-
-  /**
-   * Checks if the selection is inside a thread marker.
-   */
-  const isSelectionInThreadMarker = (selection: Selection | null): boolean => {
-    return (
-      !!selection?.anchorNode && isNodeInThreadMarker(selection.anchorNode)
-    );
-  };
-
-  /**
-   * Checks if a DOM node is inside a block-level image figure.
-   */
-  const isNodeInImageFigure = (node: Node | null): boolean => {
-    let curr = node;
-    while (curr) {
-      if (curr instanceof HTMLElement && curr.classList.contains('img-figure'))
-        return true;
-
-      curr = curr.parentNode;
-    }
-    return false;
-  };
-
-  /**
-   * Checks if the selection is inside a block-level image figure.
-   */
-  const isSelectionInImageFigure = (selection: Selection | null): boolean => {
-    return !!selection?.anchorNode && isNodeInImageFigure(selection.anchorNode);
-  };
-
-  /**
-   * Checks if ProseMirror's selection is a node selection on a block-level image.
-   */
-  const isImageNodeSelected = (): boolean => {
-    if (!editorInstance) return false;
-
-    try {
-      let imageSelected = false;
-      editorInstance.action((ctx: Ctx) => {
-        const { selection } = ctx.get(editorViewCtx).state;
-        imageSelected =
-          selection instanceof NodeSelection &&
-          selection.node.type.name === 'image-block';
-      });
-      return imageSelected;
-    } catch (e) {
-      console.warn('Failed to check image node selection:', e);
-      return false;
-    }
-  };
-
-  /**
-   * Checks if the current selection is valid (non-empty and not collapsed).
-   */
-  const isSelectionValid = (selection: Selection | null): boolean => {
-    if (!selection) return false;
-    return !selection.isCollapsed && !!selection.toString().trim();
-  };
-
-  /**
-   * Positions the toolbar above or below the current selection.
-   */
-  const positionToolbar = (selection: Selection) => {
-    if (selection.rangeCount === 0) {
-      visible = false;
-      return;
-    }
-
-    const range = selection.getRangeAt(0);
-
-    const result = computeFloatingPosition({
-      anchorRect: range.getBoundingClientRect(),
-      floatingWidth: container ? container.offsetWidth : 250,
-      floatingHeight: container ? container.offsetHeight : 40,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      spacing: 8,
-      horizontalAlign: 'center',
-      preferBelow: false,
-    });
-
-    if (result.offscreen) {
-      visible = false;
-      return;
-    }
-
-    x = result.x;
-    y = result.y;
-  };
-
-  /**
-   * Runs the actual selection-change logic. On Linux this is coalesced to at
-   * most one run per animation frame: selectionchange fires very frequently
-   * in WebKitGTK and each run does ProseMirror actions plus a forced layout
-   * (getBoundingClientRect in positionToolbar).
-   */
-  const runSelectionChange = () => {
-    // Show/hide floating toolbar based on selection state and link input activity
-    const domSelection = window.getSelection();
-
-    if (
-      !domSelection ||
-      isSelectionInThreadMarker(domSelection) ||
-      isSelectionInImageFigure(domSelection) ||
-      isImageNodeSelected()
-    ) {
-      visible = false;
-      return;
-    }
-
-    if (isSelecting) {
-      visible = false;
-      return;
-    }
-
-    // Check if this selection has been dismissed
-    const currentSelectionKey = getCurrentSelectionKey();
-    if (dismissedSelectionKey === currentSelectionKey) {
-      visible = false;
-      return;
-    }
-
-    // If selection changed from dismissed one, clear the dismissal
-    if (dismissedSelectionKey && dismissedSelectionKey !== currentSelectionKey)
-      dismissedSelectionKey = '';
-
-    // Check if selection is in editor or if link input is active
-    const selectionInEditor = isSelectionInEditor(domSelection);
-    const selectionValid = isSelectionValid(domSelection);
-
-    // Case 1: Selection is valid and in editor - show toolbar normally
-    if (selectionValid && selectionInEditor) {
-      positionToolbar(domSelection);
-      if (!visible) {
-        visible = true;
-      }
-      return;
-    }
-
-    // Case 2: Link input is active - keep toolbar visible regardless of selection
-    if (linkInputActive) {
-      if (selectionInEditor) {
-        positionToolbar(domSelection);
-      }
-      if (!visible) {
-        visible = true;
-      }
-      return;
-    }
-
-    // Case 3: Selection is collapsed or not in editor, and link input is not active
-    // Don't hide if an element inside the toolbar has focus (e.g., the link input).
-    // This prevents the toolbar from closing when the user is typing in the link
-    // input and a selectionchange event fires from the input's cursor movement.
-    if (
-      container &&
-      document.activeElement &&
-      container.contains(document.activeElement)
-    )
-      return;
-
-    if (visible) visible = false;
-  };
-
-  const { schedule: scheduleSelectionChange, cancel: cancelSelection } =
-    rafCoalesce(runSelectionChange);
-
-  const handleSelectionChange = () => {
-    const domSelection = window.getSelection();
-    if (domSelection?.isCollapsed && !linkInputActive && !visible) return;
-    scheduleSelectionChange();
-  };
-
-  const repositionToolbar = () => {
-    const selection = window.getSelection();
-    if (selection && isSelectionValid(selection)) {
-      positionToolbar(selection);
-    }
-  };
-
-  /**
-   * Repositioning handler for scroll and resize events. On Linux, coalesce to one reposition per frame.
-   */
-  const { schedule: scheduleReposition, cancel: cancelReposition } =
-    rafCoalesce(repositionToolbar);
-
-  const handleScrollOrResize = () => {
-    if (!visible) return;
-    scheduleReposition();
-  };
-
-  /**
-   * Shows the toolbar with the pending selection after mouse/key release
-   */
-  const showPendingToolbar = () => {
-    if (isSelecting) return;
-    const selection = window.getSelection();
-    if (
-      selection &&
-      isSelectionValid(selection) &&
-      isSelectionInEditor(selection) &&
-      !isSelectionInThreadMarker(selection) &&
-      !isSelectionInImageFigure(selection) &&
-      !isImageNodeSelected()
-    ) {
-      positionToolbar(selection);
-      visible = true;
-    }
-  };
-
-  // Recalculate layout metrics on mount/re-position after container becomes available in DOM
-  $effect(() => {
-    if (visible && container) {
-      const selection = window.getSelection();
-      if (selection && !selection.isCollapsed) {
-        positionToolbar(selection);
-      }
-    }
-  });
-
-  // Watch for changes in container dimensions (e.g. switching between buttons and form)
-  $effect(() => {
-    if (visible && container) {
-      const el = container;
-      const observer = new ResizeObserver(() => {
-        const newWidth = el.offsetWidth;
-        const viewportWidth = window.innerWidth;
-        const safeMargin = 12;
-        const minX = newWidth / 2 + safeMargin;
-        const maxX = viewportWidth - newWidth / 2 - safeMargin;
-        x = Math.max(minX, Math.min(x, maxX));
-      });
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-  });
-
-  // Register selection and interaction event listeners
-  $effect(() => {
-    document.addEventListener('selectionchange', handleSelectionChange);
-    window.addEventListener('resize', handleScrollOrResize);
-    document.addEventListener('scroll', handleScrollOrResize, true);
-
-    const handleMouseDown = (e: MouseEvent) => {
-      isSelecting = true;
-
-      // Close toolbar if clicking outside both the toolbar and editor
-      if (visible && container && !container.contains(e.target as Node)) {
-        if (!isNodeInEditor(e.target as Node)) visible = false;
-      }
-    };
-
-    const handleMouseUp = () => {
-      isSelecting = false;
-      showPendingToolbar();
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Removed Escape handler - now handled centrally in NoteFormatter
-      if (
-        e.shiftKey &&
-        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)
-      ) {
-        isKeyboardSelecting = true;
-        isSelecting = true;
-      }
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift' && isKeyboardSelecting) {
-        isKeyboardSelecting = false;
-        isSelecting = false;
-        showPendingToolbar();
-      }
-    };
-
-    window.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mouseup', handleMouseUp);
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('keyup', handleKeyUp);
-
-    return () => {
-      document.removeEventListener('selectionchange', handleSelectionChange);
-      window.removeEventListener('resize', handleScrollOrResize);
-      document.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('mouseup', handleMouseUp);
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('keyup', handleKeyUp);
-      cancelSelection();
-      cancelReposition();
-    };
-  });
+  export const show = () => tracker.show();
 </script>
 
-{#if visible}
+{#if tracker.visible}
   <div
     class="floating-toolbar-wrapper"
-    style="--toolbar-x: {x}px; --toolbar-y: {y}px;"
+    style="--toolbar-x: {tracker.x}px; --toolbar-y: {tracker.y}px;"
   >
     <div
       bind:this={container}
@@ -419,7 +46,7 @@
       in:scale={{ duration: sessionState.isLinux ? 0 : 120, start: 0.95 }}
       out:fade={{ duration: sessionState.isLinux ? 0 : 80 }}
     >
-      {@render children(visible)}
+      {@render children(tracker.visible)}
     </div>
   </div>
 {/if}

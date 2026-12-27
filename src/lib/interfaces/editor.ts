@@ -48,6 +48,13 @@ export interface SelectionFloatingAnchorProps {
 	editorInstance?: Editor | null;
 }
 
+export interface SelectionTrackerOptions {
+	getEditorInstance: () => Editor | null | undefined;
+	getEditorWrapperClass: () => string;
+	getLinkInputActive: () => boolean;
+	getContainer: () => HTMLDivElement | null;
+}
+
 export interface NoteFormatterProps {
 	editorInstance: Editor | null;
 	onLinkInputActive?: (active: boolean) => void;
