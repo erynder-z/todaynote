@@ -7,15 +7,14 @@
   import type {
     FormattedNote,
     SearchResult,
-    TagSearchResult,
     ThreadSearchResult,
   } from '#lib/interfaces/notes.ts';
   import type { ShortcutHint } from '#lib/interfaces/ui.ts';
   import { openNoteByFilename } from '#lib/utils/noteOpener.ts';
   import { notesService } from '#lib/utils/notes.ts';
-  import { parseGeneralQuery } from '#lib/utils/search.ts';
+  import { createSearchKeyboardHandler } from '#lib/utils/searchKeyboard.ts';
   import { inputManager } from '../stores/input.svelte.ts';
-  import { ListNavigator } from '../stores/listNav.svelte.ts';
+  import { SearchController } from '../stores/searchController.svelte.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
   import { toast } from '../stores/toast.svelte.ts';
@@ -30,37 +29,17 @@
   import SearchStatusView from './SearchStatusView.svelte';
   import TagFilterPopup from './TagFilterPopup.svelte';
 
-  let query = $state('');
-  let results = $state<SearchResult[] | ThreadSearchResult[]>([]);
-  let isSearching = $state(false);
-  let searchId = 0;
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let generalTags = $state<string[]>([]);
-  let tagPopupItems = $state<TagSearchResult[]>([]);
-  let resultMode = $state<'notes' | 'threads'>('notes');
-  /** Highlighted tag in the popup (keyboard navigation). */
-  let popupIndex = $state(0);
+  /** Search state, mode dispatch, tag popup, and result navigation. */
+  const search = new SearchController({
+    onSelectNote: (result) => selectResult(result),
+    onSelectThread: (thread) => selectThread(thread),
+  });
 
   /** Whether the # tag popup is currently open. */
-  const popupOpen = $derived(
-    settings.searchMode === 'general' && parseGeneralQuery(query).showTagPopup,
-  );
-
-  /** Result type used for rendering/selection: "general" mode delegates to resultMode. */
-  const effectiveMode = (): 'notes' | 'threads' =>
-    settings.searchMode === 'threads' ||
-    (settings.searchMode === 'general' && resultMode === 'threads')
-      ? 'threads'
-      : 'notes';
+  const popupOpen = $derived(search.tagPopup.isOpen);
 
   /** Tab to highlight: a "/" query in general mode counts as threads mode. */
-  const activeTabMode = $derived<SearchMode>(
-    settings.searchMode !== 'general'
-      ? settings.searchMode
-      : parseGeneralQuery(query).kind === 'threads'
-        ? 'threads'
-        : 'general',
-  );
+  const activeTabMode = $derived<SearchMode>(search.activeTabMode);
 
   /**
    * Footer shortcut hints. Date mode renders a calendar (all four arrows
@@ -93,17 +72,6 @@
     return hints;
   });
 
-  const nav = new ListNavigator(
-    () => results.length,
-    (i) => {
-      if (effectiveMode() === 'threads') {
-        selectThread(results[i] as ThreadSearchResult);
-      } else {
-        selectResult(results[i] as SearchResult);
-      }
-    },
-  );
-
   let masonryLayout: { handleKey: (e: KeyboardEvent) => boolean } | null =
     $state(null);
   let dateSearch: {
@@ -126,105 +94,11 @@
     },
     toggleSearchMode: () => {
       const order: SearchMode[] = ['general', 'threads', 'date'];
-      setSearchMode(order[(order.indexOf(activeTabMode) + 1) % order.length]);
+      search.setSearchMode(
+        order[(order.indexOf(activeTabMode) + 1) % order.length],
+      );
     },
   });
-
-  const setSearchMode = (mode: SearchMode) => {
-    // Clicking the already-active tab must not wipe a "/" thread query
-    if (mode === activeTabMode) return;
-    settings.setSearchMode(mode);
-    generalTags = [];
-    query = '';
-    results = [];
-    performSearch();
-  };
-
-  /**
-   * Performs the search operation based on the current query and mode.
-   * Debounced via onInput to prevent excessive API calls.
-   */
-  const performSearch = async () => {
-    const id = ++searchId;
-
-    if (
-      settings.searchMode === 'date' ||
-      (!query.trim() &&
-        settings.searchMode === 'general' &&
-        generalTags.length === 0)
-    ) {
-      results = [];
-      tagPopupItems = [];
-      isSearching = false;
-      nav.reset();
-      return;
-    }
-
-    isSearching = true;
-    try {
-      const { searchMode, searchIsFuzzy } = settings;
-
-      const parsed = searchMode === 'general' ? parseGeneralQuery(query) : null;
-
-      const searchActions: Record<
-        SearchMode,
-        () => Promise<SearchResult[] | ThreadSearchResult[]>
-      > = {
-        threads: () => notesService.searchThreads(query, searchIsFuzzy),
-        // Date mode renders its own view and never uses `results`
-        date: async () => [],
-        general: async () => {
-          if (!parsed) return notesService.searchNotes(query, searchIsFuzzy);
-          if (parsed.kind === 'threads')
-            return notesService.searchThreads(parsed.text, searchIsFuzzy);
-          if (parsed.kind === 'tagFilter')
-            tagPopupItems = await notesService.searchTags('', searchIsFuzzy);
-          if (generalTags.length > 0)
-            return notesService.searchNotesByTags(
-              generalTags,
-              parsed.text,
-              searchIsFuzzy,
-            );
-          return notesService.searchNotes(parsed.text, searchIsFuzzy);
-        },
-      };
-
-      const data = await searchActions[searchMode]();
-
-      if (id === searchId) {
-        results = data;
-        if (parsed)
-          resultMode = parsed.kind === 'threads' ? 'threads' : 'notes';
-        if (!parsed?.showTagPopup) tagPopupItems = [];
-        popupIndex = parsed?.showTagPopup ? 0 : -1;
-      }
-    } catch (error) {
-      console.error('Search error:', error);
-      if (id === searchId) results = [];
-    } finally {
-      if (id === searchId) {
-        isSearching = false;
-        nav.reset();
-      }
-    }
-  };
-
-  /**
-   * Handles input changes with debouncing.
-   * In "general" mode, typing past the # trigger dismisses the tag popup
-   * and strips the # prefix, so the popup forces a select-or-dismiss
-   */
-  const onInput = () => {
-    if (
-      settings.searchMode === 'general' &&
-      query.length > 1 &&
-      query.startsWith('#')
-    ) {
-      query = query.slice(1);
-    }
-    if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(performSearch, 200);
-  };
 
   /**
    * Loads and opens a specific note from a search result.
@@ -249,93 +123,34 @@
   };
 
   /**
-   * Toggles a tag picked from the # popup: adds it to the active tag
-   * chips, or removes it when it was already selected. The # prefix is
-   * stripped from the query, closing the popup.
+   * Keyboard routing for the search container. While the # tag popup is open
+   * it owns the keyboard; date mode delegates to the calendar; otherwise
+   * masonry layout gets first chance, then the list navigator.
    */
-  const selectTagFromPopup = (tag: TagSearchResult) => {
-    generalTags = generalTags.includes(tag.name)
-      ? generalTags.filter((t) => t !== tag.name)
-      : [...generalTags, tag.name];
-    query = parseGeneralQuery(query).text;
-    performSearch();
-  };
-
-  /**
-   * Closes the # tag popup without applying a tag, removing the #
-   * prefix from the query.
-   */
-  const closeTagPopup = () => {
-    const parsed = parseGeneralQuery(query);
-    if (settings.searchMode === 'general' && parsed.showTagPopup) {
-      query = parsed.text;
-      performSearch();
-    }
-  };
-
-  /**
-   * Handles global keydown events for list navigation.
-   * While the # tag popup is open it owns the keyboard: arrows move the
-   * highlight, Enter picks a tag, Escape dismisses. Printable keys fall
-   * through to the input, which dismisses the popup via onInput.
-   */
-  const handleKeydown = (e: KeyboardEvent) => {
-    if (popupOpen) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeTagPopup();
-        return;
-      }
-      const count = tagPopupItems.length;
-      if (count > 0 && e.key === 'ArrowDown') {
-        e.preventDefault();
-        popupIndex = (popupIndex + 1) % count;
-        return;
-      }
-      if (count > 0 && e.key === 'ArrowUp') {
-        e.preventDefault();
-        popupIndex = (popupIndex - 1 + count) % count;
-        return;
-      }
-      if (e.key === 'Enter' && tagPopupItems[popupIndex]) {
-        e.preventDefault();
-        selectTagFromPopup(tagPopupItems[popupIndex]);
-        return;
-      }
-    }
-    // Date mode owns its own keyboard handling (calendar + day list)
-    if (settings.searchMode === 'date') {
-      dateSearch?.handleKey(e);
-      return;
-    }
-
-    if (results.length === 0) return;
-
-    if (shouldHandleMasonryKey(e)) return;
-    nav.handleKey(e);
-  };
-
-  /**
-   * Handles masonry layout key events if applicable
-   * Returns true if the event was handled, false otherwise
-   */
-  const shouldHandleMasonryKey = (e: KeyboardEvent) => {
-    return (
-      settings.notesListLayout === 'masonry' &&
-      masonryLayout &&
-      masonryLayout.handleKey(e)
-    );
-  };
+  const { handleKeydown } = createSearchKeyboardHandler({
+    getPopupOpen: () => popupOpen,
+    getTagPopupItems: () => search.tagPopup.items,
+    getPopupIndex: () => search.tagPopup.index,
+    setPopupIndex: (i) => (search.tagPopup.index = i),
+    getResultsLength: () => search.results.length,
+    getSearchMode: () => settings.searchMode,
+    getNotesListLayout: () => settings.notesListLayout,
+    getMasonryLayout: () => masonryLayout,
+    getDateSearch: () => dateSearch,
+    getNav: () => search.nav,
+    onCloseTagPopup: () => search.tagPopup.close(),
+    onSelectTagFromPopup: (tag) => search.tagPopup.selectTag(tag),
+  });
 
   $effect(() => {
     // Re-run search if fuzzy mode changes
-    if (settings.searchIsFuzzy !== undefined) performSearch();
+    if (settings.searchIsFuzzy !== undefined) search.performSearch();
   });
 
   // Initial search for non-notes modes to populate browser views
   $effect(() => {
-    if (settings.searchMode === 'threads' && query === '') {
-      performSearch();
+    if (settings.searchMode === 'threads' && search.query === '') {
+      search.performSearch();
     }
   });
 
@@ -384,19 +199,13 @@
           <p class="date-hint">{$t('search.date.hint')}</p>
         {:else}
           <SearchInput
-            bind:query
+            bind:query={search.query}
             isFuzzy={settings.searchIsFuzzy}
             searchMode={settings.searchMode}
-            selectedTags={generalTags}
-            {onInput}
-            onRemoveTag={(tag) => {
-              generalTags = generalTags.filter((t) => t !== tag);
-              performSearch();
-            }}
-            onClearQuery={() => {
-              query = '';
-              performSearch();
-            }}
+            selectedTags={search.generalTags}
+            onInput={() => search.onInput()}
+            onRemoveTag={(tag) => search.removeTag(tag)}
+            onClearQuery={() => search.clearQuery()}
             onToggleFuzzy={() =>
               settings.setSearchIsFuzzy(!settings.searchIsFuzzy)}
           />
@@ -404,19 +213,22 @@
 
         {#if popupOpen}
           <TagFilterPopup
-            tags={tagPopupItems}
-            activeTags={generalTags}
-            highlighted={popupIndex}
-            onNavigate={(i) => (popupIndex = i)}
-            onSelect={selectTagFromPopup}
-            onClose={closeTagPopup}
+            tags={search.tagPopup.items}
+            activeTags={search.generalTags}
+            highlighted={search.tagPopup.index}
+            onNavigate={(i) => (search.tagPopup.index = i)}
+            onSelect={(tag) => search.tagPopup.selectTag(tag)}
+            onClose={() => search.tagPopup.close()}
           />
         {/if}
       </div>
 
-      <SearchModeTabs searchMode={activeTabMode} onModeChange={setSearchMode} />
+      <SearchModeTabs
+        searchMode={activeTabMode}
+        onModeChange={(mode) => search.setSearchMode(mode)}
+      />
 
-      <div class="results-area" class:loading={isSearching}>
+      <div class="results-area" class:loading={search.isSearching}>
         {#if settings.searchMode === 'date'}
           <DateSearch
             bind:this={dateSearch}
@@ -424,23 +236,23 @@
               openNoteByFilename(note.filename)}
             bind:count={dateResultCount}
           />
-        {:else if results.length > 0}
+        {:else if search.results.length > 0}
           <SearchResultsContainer
-            {results}
-            searchMode={effectiveMode()}
-            selectedTags={generalTags}
-            {query}
-            {nav}
+            results={search.results}
+            searchMode={search.effectiveMode}
+            selectedTags={search.generalTags}
+            query={search.query}
+            nav={search.nav}
             bind:masonryLayout
             onSelectNote={selectResult}
             onSelectThread={selectThread}
           />
         {:else}
           <SearchStatusView
-            {isSearching}
-            hasResults={results.length > 0}
-            {query}
-            selectedTags={generalTags}
+            isSearching={search.isSearching}
+            hasResults={search.results.length > 0}
+            query={search.query}
+            selectedTags={search.generalTags}
           />
         {/if}
       </div>
@@ -449,10 +261,12 @@
         shortcuts={footerShortcuts}
         count={settings.searchMode === 'date'
           ? dateResultCount
-          : results.length}
+          : search.results.length}
         countLabel={$t('search.results_count', {
           count:
-            settings.searchMode === 'date' ? dateResultCount : results.length,
+            settings.searchMode === 'date'
+              ? dateResultCount
+              : search.results.length,
         })}
       />
     </main>
