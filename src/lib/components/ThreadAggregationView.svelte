@@ -5,8 +5,13 @@
   import { onDestroy } from 'svelte';
   import { sessionState, settings, t } from '#lib';
   import type { ThreadAggregationItem } from '#lib/interfaces/notes.ts';
+  import { AggregationNavigator } from '#lib/utils/aggregationNavigator.svelte.ts';
+  import { renderItem } from '#lib/utils/aggregationRenderer.ts';
   import { locale, noteDateKey } from '#lib/utils/i18n.ts';
-  import { openNoteByFilename } from '#lib/utils/noteOpener.ts';
+  import {
+    handleContainerClick,
+    handleContainerKeydown,
+  } from '#lib/utils/internalLinks.ts';
   import { notesService } from '#lib/utils/notes.ts';
   import { useShortcuts } from '#lib/utils/shortcuts.ts';
   import { aggregationItemPlugin } from '../plugins/aggregationItemPlugin.ts';
@@ -17,9 +22,6 @@
   let aggregation = $derived(sessionState.aggregatedThread);
 
   const editorPlugins = $derived([linkOpenerPlugin, ...aggregationItemPlugin]);
-
-  const createInternalLink = (filename: string, threadId: string) =>
-    `https://todaynote.internal/open/${encodeURIComponent(filename)}/${encodeURIComponent(threadId)}`;
 
   const dateKey = (item: ThreadAggregationItem) =>
     noteDateKey(item.created, item.filename);
@@ -67,125 +69,35 @@
     return { countLabel, rangeLabel };
   });
 
-  const renderItem = (item: ThreadAggregationItem) => {
-    const formattedDate = formatItemDate(item);
-    const link = createInternalLink(item.filename, item.threadId);
-
-    return `## [${formattedDate}](${link} "${item.filename}")
-
-${item.content}`;
-  };
-
   let combinedContent = $derived.by(() => {
     if (sortedItems.length === 0) return '';
-    return sortedItems.map(renderItem).join('\n\n');
+    return sortedItems
+      .map((item) => renderItem(item, formatItemDate))
+      .join('\n\n');
   });
 
   let editorWrapper: HTMLElement | null = $state(null);
-  let activeIndex = $state(0);
-  let scrollRaf = 0;
+
+  const aggregationNavigator = new AggregationNavigator({
+    getEditorWrapper: () => editorWrapper,
+    getItemCount: () => sortedItems.length,
+  });
 
   // Reset the active timeline point whenever the aggregated content changes.
   $effect(() => {
     void combinedContent;
-    activeIndex = 0;
+    aggregationNavigator.reset();
   });
 
-  onDestroy(() => {
-    if (scrollRaf) cancelAnimationFrame(scrollRaf);
-  });
-
-  const getItemNodes = (): HTMLElement[] =>
-    editorWrapper
-      ? Array.from(
-          editorWrapper.querySelectorAll<HTMLElement>('.aggregation-list-item'),
-        )
-      : [];
-
-  // Scrolls the editor so the given entry sits at the top. Deliberately
-  // instant (no smooth animation): the scroll-spy then always computes the
-  // same index, so keyboard stepping can never race a mid-animation update.
-  // The node lands 4px below the top edge, inside the spy's 8px threshold.
-  const scrollToItem = (index: number) => {
-    const node = getItemNodes()[index];
-    if (!node || !editorWrapper) return;
-    activeIndex = index;
-    const delta =
-      node.getBoundingClientRect().top -
-      editorWrapper.getBoundingClientRect().top;
-    editorWrapper.scrollTop += delta - 4;
-  };
-
-  // Steps through the entries in reading order (top to bottom): direction 1
-  // (ArrowRight/ArrowDown) moves to the next entry, -1 to the previous one.
-  const stepTimeline = (direction: 1 | -1) => {
-    const count = sortedItems.length;
-    if (count === 0) return;
-    const next = Math.min(count - 1, Math.max(0, activeIndex + direction));
-    if (next !== activeIndex) scrollToItem(next);
-  };
+  onDestroy(() => aggregationNavigator.destroy());
 
   // Keyboard navigation for the timeline; the key bindings come from the
   // configured shortcuts (aggregationPrevEntry/aggregationNextEntry).
   useShortcuts({
-    aggregationPrevEntry: () => stepTimeline(-1),
-    aggregationNextEntry: () => stepTimeline(1),
+    aggregationPrevEntry: () => aggregationNavigator.stepTimeline(-1),
+    aggregationNextEntry: () => aggregationNavigator.stepTimeline(1),
   });
 
-  // Highlight the timeline point of the entry currently at the top while
-  // scrolling manually. Programmatic scrolls are instant, so by the time
-  // this runs they already agree with activeIndex.
-  const handleEditorScroll = () => {
-    if (scrollRaf || !editorWrapper) return;
-    scrollRaf = requestAnimationFrame(() => {
-      scrollRaf = 0;
-      if (!editorWrapper) return;
-      const nodes = getItemNodes();
-      if (nodes.length === 0) return;
-      const top = editorWrapper.getBoundingClientRect().top;
-      let best = 0;
-      nodes.forEach((node, index) => {
-        if (node.getBoundingClientRect().top <= top + 8) best = index;
-      });
-      activeIndex = best;
-    });
-  };
-
-  /**
-   * Opens the original note for an internal entry link. The link URL is
-   * fake; the surrounding .aggregation-list-item wrapper carries the target
-   * note in its data attributes. Returns true when the event was handled.
-   */
-  const openFromEvent = (event: MouseEvent | KeyboardEvent): boolean => {
-    const target = event.target as HTMLElement | null;
-    const anchor = target?.closest('a[href]');
-    if (!anchor) return false;
-    if (!anchor.getAttribute('href')?.includes('todaynote.internal/open/'))
-      return false;
-
-    const item = anchor.closest('.aggregation-list-item');
-    const filename = item?.getAttribute('data-filename');
-    if (!filename) return false;
-
-    void openNoteByFilename(
-      filename,
-      item?.getAttribute('data-thread-id') ?? '',
-    );
-    return true;
-  };
-
-  // Handle container interactions directly to bypass ProseMirror's event loop (especially in readonly mode)
-  const handleContainerClick = (event: MouseEvent) => {
-    if (!openFromEvent(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  const handleContainerKeydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !openFromEvent(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -204,13 +116,13 @@ ${item.content}`;
     {/if}
     <AggregationTimeline
       items={sortedItems}
-      {activeIndex}
-      onSelect={scrollToItem}
+      activeIndex={aggregationNavigator.activeIndex}
+      onSelect={aggregationNavigator.scrollToItem}
     />
     <div
       class="editor-wrapper"
       bind:this={editorWrapper}
-      onscroll={handleEditorScroll}
+      onscroll={aggregationNavigator.handleEditorScroll}
     >
       <MilkdownEditor
         content={combinedContent}

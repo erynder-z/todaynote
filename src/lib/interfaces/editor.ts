@@ -55,6 +55,11 @@ export interface SelectionTrackerOptions {
 	getContainer: () => HTMLDivElement | null;
 }
 
+export interface AggregationNavigatorOptions {
+	getEditorWrapper: () => HTMLElement | null;
+	getItemCount: () => number;
+}
+
 export interface NoteFormatterProps {
 	editorInstance: Editor | null;
 	onLinkInputActive?: (active: boolean) => void;
