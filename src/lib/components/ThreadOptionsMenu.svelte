@@ -6,7 +6,10 @@
   import type { ThreadOptionsMenuProps } from '#lib/interfaces/notes.ts';
   import { toast } from '#lib/stores/toast.svelte.ts';
   import { t } from '#lib/utils/i18n.ts';
-  import { stripMarkdown } from '#lib/utils/markdown.ts';
+  import {
+    threadContentToPlainText,
+    threadHasContent,
+  } from '#lib/utils/threadUtils.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { notesService } from '../utils/notes.ts';
   import { useShortcuts } from '../utils/shortcuts.ts';
@@ -28,18 +31,9 @@
   /**
    * Whether the thread has any non-empty content lines (beyond the header)
    */
-  let hasContent = $derived.by(() => {
-    const content = sessionState.todayNoteContent?.content;
-    if (!content) return false;
-
-    const lines = content.split('\n');
-    // Content lines are between startLine + 1 (skip !!! header) and endLine
-    const contentLines = lines.slice(
-      currentThread.startLine + 1,
-      currentThread.endLine,
-    );
-    return contentLines.some((line) => line.trim().length > 0);
-  });
+  let hasContent = $derived(
+    threadHasContent(sessionState.todayNoteContent?.content, currentThread),
+  );
 
   /**
    * Closes the menu
@@ -83,13 +77,7 @@
 
       if (!content || !hasContent) return;
 
-      const lines = content.split('\n');
-
-      const threadContent = lines
-        .slice(currentThread.startLine + 1, currentThread.endLine)
-        .join('\n');
-
-      const plainText = stripMarkdown(threadContent);
+      const plainText = threadContentToPlainText(content, currentThread);
 
       await navigator.clipboard.writeText(plainText);
 
