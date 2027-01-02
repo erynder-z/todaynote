@@ -40,3 +40,16 @@ export interface TagPopupStoreDeps {
 	getSearchMode: () => SearchMode;
 	onPerformSearch: () => void;
 }
+
+export interface CalendarKeyboardDeps {
+	getSelectedDate: () => string | null;
+	getFocusedDate: () => string | null;
+	getYear: () => number;
+	getToday: () => Date;
+	getLayout: () => "columns" | "months";
+	hasNotesOn: (date: string) => boolean;
+	onFocusDate: (date: string) => void;
+	onSelectDay: (date: string) => void;
+	onEscape: () => void;
+	handleNavKey: (e: KeyboardEvent) => boolean;
+}

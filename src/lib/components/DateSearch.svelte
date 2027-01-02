@@ -11,15 +11,9 @@
   import { sessionState } from '../stores/sessionState.svelte.ts';
   import { settings } from '../stores/settings.svelte.ts';
   import { buildYearColumns, buildYearMonths } from '../utils/calendar.ts';
+  import { createCalendarKeyboardHandler } from '../utils/calendarKeyboard.ts';
   import { dotOpacity, wordLevel } from '../utils/heatmap.ts';
-  import {
-    formatNoteDate,
-    getWeekdayName,
-    localDateStr,
-    locale,
-    parseNoteDate,
-    t,
-  } from '../utils/i18n.ts';
+  import { formatNoteDate, getWeekdayName, locale, t } from '../utils/i18n.ts';
   import ListLayout from './ListLayout.svelte';
 
   let { onSelectNote, count = $bindable(0) }: DateSearchProps = $props();
@@ -132,16 +126,6 @@
     nav.reset();
   };
 
-  /** Moves the calendar focus by the given number of days, clamped to the displayed year. */
-  const moveFocus = (days: number) => {
-    let base = parseNoteDate(focusedDate ?? '') ?? today;
-    if (base.getFullYear() !== year) base = new Date(year, 0, 1);
-    const d = new Date(base);
-    d.setDate(d.getDate() + days);
-    if (d.getFullYear() !== year || d.getTime() > today.getTime()) return;
-    focusedDate = localDateStr(d);
-  };
-
   /**
    * Escape handler for the global closePopup shortcut: with a day selected,
    * Escape returns to the calendar instead of closing the popup. Returns true
@@ -153,54 +137,26 @@
     return true;
   }
 
+  const calendarKeyboard = createCalendarKeyboardHandler({
+    getSelectedDate: () => selectedDate,
+    getFocusedDate: () => focusedDate,
+    getYear: () => year,
+    getToday: () => today,
+    getLayout: () => layout,
+    hasNotesOn: (date) => (statsByDate.get(date)?.count ?? 0) > 0,
+    onFocusDate: (date) => {
+      focusedDate = date;
+    },
+    onSelectDay: selectDay,
+    onEscape: () => handleEscape(),
+    handleNavKey: (e) => nav.handleKey(e),
+  });
+
   /**
    * Keyboard handling delegated from the search modal while in date mode.
    * Returns true if the key event was handled.
    */
-  export function handleKey(e: KeyboardEvent): boolean {
-    if (selectedDate) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleEscape();
-        return true;
-      }
-      return nav.handleKey(e);
-    }
-    // The columns layout lays weeks out as columns and weekdays as rows, so
-    // left/right move by a week and up/down by a single day. The months
-    // layout inverts this: weeks are rows and weekdays are columns within
-    // each month block.
-    const horizontalStep = layout === 'columns' ? 7 : 1;
-    const verticalStep = layout === 'columns' ? 1 : 7;
-    switch (e.key) {
-      case 'ArrowLeft':
-        e.preventDefault();
-        moveFocus(-horizontalStep);
-        return true;
-      case 'ArrowRight':
-        e.preventDefault();
-        moveFocus(horizontalStep);
-        return true;
-      case 'ArrowUp':
-        e.preventDefault();
-        moveFocus(-verticalStep);
-        return true;
-      case 'ArrowDown':
-        e.preventDefault();
-        moveFocus(verticalStep);
-        return true;
-      case 'Enter': {
-        const date = focusedDate ?? localDateStr(today);
-        if ((statsByDate.get(date)?.count ?? 0) > 0) {
-          e.preventDefault();
-          selectDay(date);
-          return true;
-        }
-        return false;
-      }
-    }
-    return false;
-  }
+  export const handleKey = calendarKeyboard.handleKey;
 
   // Reload the day counts when the notes folder changes or notes are modified on disk
   $effect(() => {
