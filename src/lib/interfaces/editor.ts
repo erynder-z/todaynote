@@ -4,6 +4,7 @@ import type { Snippet } from "svelte";
 import type { EditorStore } from "#lib/stores/editor.svelte.ts";
 import type { SelectionFloatingAnchorInstance } from "#lib/types/other.ts";
 import type { EditorService } from "#lib/utils/editor.ts";
+import type { ImageAlign, ImageSize } from "#lib/utils/images.ts";
 import type { NoteContentResponse } from "./notes.ts";
 
 export interface EditorShortcutDeps {
@@ -35,6 +36,17 @@ export interface MilkdownEditorProps {
 export interface ImageSizeMenuProps {
 	container: HTMLDivElement | null;
 	instance: Editor | null;
+}
+
+/**
+ * Result of mapping a clicked image DOM element to its image-block node
+ * in the ProseMirror document.
+ */
+export interface ImageNodeMapping {
+	pos: number;
+	size: ImageSize | null;
+	align: ImageAlign | null;
+	caption: string;
 }
 
 export interface FloatingToolbarProps {

@@ -12,11 +12,14 @@
    * together with the note instead of closing.
    */
 
-  import type { Editor } from '@milkdown/kit/core';
   import { editorViewCtx } from '@milkdown/kit/core';
   import type { ImageSizeMenuProps } from '#lib/interfaces/editor.ts';
   import { computeFloatingPosition } from '../utils/floatingPosition.ts';
   import { t } from '../utils/i18n.ts';
+  import {
+    getImageAnchorEl,
+    mapImageElementToNode,
+  } from '../utils/imageNodeUtils.ts';
   import {
     IMAGE_ALIGNS,
     IMAGE_SIZES,
@@ -53,7 +56,13 @@
 
     const img = target.closest('img');
     if (img && container?.contains(img) && instance) {
-      openMenu(img, instance);
+      const mapping = mapImageElementToNode(img, instance);
+      if (mapping) {
+        menu = mapping;
+        // Anchor immediately with the fallback size; the effect below
+        // re-measures once the menu element is mounted.
+        positionMenu();
+      }
       return;
     }
 
@@ -64,28 +73,13 @@
   };
 
   /**
-   * Returns the live DOM element of the anchored image, or null when the
-   * document position no longer points at an image block.
-   */
-  const getAnchorEl = (): HTMLElement | null => {
-    if (!menu || !instance) return null;
-    const view = instance.ctx.get(editorViewCtx);
-    const node = view.state.doc.nodeAt(menu.pos);
-    if (node?.type.name !== 'image-block') return null;
-
-    const dom = view.nodeDOM(menu.pos) as HTMLElement | null;
-    if (!dom) return null;
-    return dom.tagName === 'IMG' ? dom : (dom.querySelector('img') ?? dom);
-  };
-
-  /**
    * Anchors the menu to the image: below it when there is room, above it
    * otherwise, always clamped to the viewport. Closes the menu when the
    * image is scrolled fully out of view.
    */
   const positionMenu = () => {
-    if (!menu) return;
-    const anchor = getAnchorEl();
+    if (!menu || !instance) return;
+    const anchor = getImageAnchorEl(menu.pos, instance);
     if (!anchor) {
       menu = null;
       return;
@@ -106,35 +100,6 @@
 
     menuX = result.x;
     menuY = result.y;
-  };
-
-  /**
-   * Maps the clicked image element to its image node in the document and
-   * opens the menu anchored to it.
-   */
-  const openMenu = (img: HTMLImageElement, instance: Editor) => {
-    const view = instance.ctx.get(editorViewCtx);
-
-    let pos = view.posAtDOM(img, 0);
-    let node = view.state.doc.nodeAt(pos);
-    if (node?.type.name !== 'image-block') {
-      const prev = view.state.doc.nodeAt(pos - 1);
-      if (prev?.type.name === 'image-block') {
-        pos = pos - 1;
-        node = prev;
-      }
-    }
-    if (node?.type.name !== 'image-block') return;
-
-    menu = {
-      pos,
-      size: node.attrs.size,
-      align: node.attrs.align,
-      caption: String(node.attrs.caption ?? ''),
-    };
-    // Anchor immediately with the fallback size; the effect below
-    // re-measures once the menu element is mounted.
-    positionMenu();
   };
 
   /**
