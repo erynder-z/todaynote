@@ -9,15 +9,14 @@
   import type {
     AggregationTimelineProps,
     DisplayPoint,
-    TimelinePoint,
   } from '#lib/interfaces/ui.ts';
-  import {
-    formatNoteDate,
-    locale,
-    noteDateKey,
-    parseNoteDate,
-  } from '#lib/utils/i18n.ts';
+  import { locale } from '#lib/utils/i18n.ts';
   import { notesService } from '#lib/utils/notes.ts';
+  import {
+    computeEdgeLefts,
+    computeTimelinePoints,
+    groupDisplayPoints,
+  } from '#lib/utils/timelineMath.ts';
   import TimelineIcon from './TimelineIcon.svelte';
 
   let { items, activeIndex, onSelect }: AggregationTimelineProps = $props();
@@ -30,21 +29,6 @@
     lastClickedIndex = null;
   });
 
-  /** Content kinds in priority order; the first match becomes the icon. */
-  const KIND_PRIORITY = ['image', 'code', 'task', 'list', 'quote', 'table'];
-
-  /** Detects content kinds in a markdown string via simple heuristics. */
-  const detectKinds = (content: string): string[] => {
-    const kinds: string[] = [];
-    if (/!\[[^\]]*\]\(/.test(content)) kinds.push('image');
-    if (/```/.test(content) || /`[^`\n]+`/.test(content)) kinds.push('code');
-    if (/^\s*[-*+]\s+\[[ xX]\]/m.test(content)) kinds.push('task');
-    else if (/^\s*(?:[-*+]|\d+[.)])\s+\S/m.test(content)) kinds.push('list');
-    if (/^>\s?/m.test(content)) kinds.push('quote');
-    if (/^\|.*\|\s*$/m.test(content)) kinds.push('table');
-    return kinds;
-  };
-
   const formatItemDate = (item: ThreadAggregationItem) =>
     notesService.formatNoteDateFromMetadata(
       item.created,
@@ -55,68 +39,16 @@
 
   // Points positioned proportionally to each entry's date; even spacing
   // when dates are missing or identical.
-  let points = $derived.by((): TimelinePoint[] => {
-    if (items.length === 0) return [];
-
-    const times = items.map(
-      (item) =>
-        parseNoteDate(noteDateKey(item.created, item.filename))?.getTime() ??
-        null,
-    );
-    const valid = times.filter((time): time is number => time !== null);
-    const min = valid.length > 0 ? Math.min(...valid) : 0;
-    const max = valid.length > 0 ? Math.max(...valid) : 0;
-
-    return items.map((item, index) => {
-      const time = times[index];
-      const fraction =
-        time !== null && max > min
-          ? (time - min) / (max - min)
-          : items.length === 1
-            ? 0
-            : (items.length - 1 - index) / (items.length - 1);
-      const key = noteDateKey(item.created, item.filename);
-      const kinds = detectKinds(item.content);
-
-      return {
-        index,
-        left: fraction * 100,
-        kind: KIND_PRIORITY.find((kind) => kinds.includes(kind)) ?? 'text',
-        dateLabel: /^\d{4}-\d{2}-\d{2}$/.test(key)
-          ? formatNoteDate(key, $locale)
-          : '',
-        title: `${formatItemDate(item)} — ${item.filename}`,
-      };
-    });
-  });
+  let points = $derived(
+    computeTimelinePoints(items, { locale: $locale, formatItemDate }),
+  );
 
   // One display point per position: entries sharing a date (same `left`)
   // stack onto a single point. The icon follows the active entry when the
   // stack contains it.
-  let displayPoints = $derived.by((): DisplayPoint[] => {
-    const groups = new Map<number, TimelinePoint[]>();
-    for (const point of points) {
-      const group = groups.get(point.left);
-      if (group) group.push(point);
-      else groups.set(point.left, [point]);
-    }
-    return [...groups.entries()].map(([left, group]) => {
-      const preferred =
-        lastClickedIndex !== null &&
-        group.some((point) => point.index === lastClickedIndex)
-          ? lastClickedIndex
-          : activeIndex;
-      const active =
-        group.find((point) => point.index === preferred) ?? group[0];
-      return {
-        left,
-        indices: group.map((point) => point.index),
-        kind: active.kind,
-        dateLabel: group[0].dateLabel,
-        title: group.map((point) => point.title).join('\n'),
-      };
-    });
-  });
+  let displayPoints = $derived(
+    groupDisplayPoints(points, activeIndex, lastClickedIndex),
+  );
 
   // Date labels only when few enough points to avoid overlap; the leftmost
   // and rightmost points always get a label.
@@ -124,20 +56,7 @@
     displayPoints.length > 1 && displayPoints.length <= 8,
   );
 
-  let edgeLefts = $derived.by(() => {
-    let minLeft = Infinity;
-    let maxLeft = -Infinity;
-    for (const point of displayPoints) {
-      if (point.left < minLeft) minLeft = point.left;
-      if (point.left > maxLeft) maxLeft = point.left;
-    }
-    const edges = new Set<number>();
-    for (const point of displayPoints) {
-      if (point.left === minLeft || point.left === maxLeft)
-        edges.add(point.left);
-    }
-    return edges;
-  });
+  let edgeLefts = $derived(computeEdgeLefts(displayPoints));
 
   // The track needs label room whenever any label is rendered.
   let hasLabels = $derived(

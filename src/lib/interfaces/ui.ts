@@ -60,6 +60,11 @@ export interface AggregationTimelineProps {
 	onSelect: (index: number) => void;
 }
 
+export interface TimelinePointsOptions {
+	locale: string;
+	formatItemDate: (item: ThreadAggregationItem) => string;
+}
+
 export interface IdentIconVariantProps {
 	title?: string;
 	size?: string; // relative units
