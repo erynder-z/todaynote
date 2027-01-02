@@ -83,8 +83,10 @@ export interface ShortcutItemProps {
 	uppercase?: boolean;
 }
 
+export type PasswordMode = "export" | "import";
+
 export interface PasswordPromptProps {
-	mode: "export" | "import";
+	mode: PasswordMode;
 	onConfirm: (password: string) => void;
 	onCancel: () => void;
 }
