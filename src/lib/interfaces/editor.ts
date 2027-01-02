@@ -72,6 +72,10 @@ export interface AggregationNavigatorOptions {
 	getItemCount: () => number;
 }
 
+export interface FindControllerOptions {
+	getQuery: () => string;
+}
+
 export interface NoteFormatterProps {
 	editorInstance: Editor | null;
 	onLinkInputActive?: (active: boolean) => void;

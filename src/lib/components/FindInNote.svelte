@@ -7,19 +7,16 @@
   import { fly } from 'svelte/transition';
   import { t } from '#lib/utils/i18n.ts';
   import { sessionState } from '../stores/sessionState.svelte.ts';
-  import { DOMObserver } from '../utils/domObserver.ts';
-  import { FindInElement } from '../utils/findInElement.ts';
-  import { Highlighter } from '../utils/highlighter.ts';
+  import { FindController } from '../utils/findController.svelte.ts';
   import { useShortcuts } from '../utils/shortcuts.ts';
 
   let inputEl = $state<HTMLInputElement | null>(null);
   let searchQuery = $state('');
-  let searchResults = $state<Range[]>([]);
-  let currentIndex = $state(0);
-  let searchTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  const observer = new DOMObserver();
-  const highlightService = new Highlighter();
+  const controller = new FindController({
+    getQuery: () => searchQuery,
+  });
+
   const isSearchable = $derived.by(() => {
     const isNoteShown =
       sessionState.todayNoteContent !== null &&
@@ -30,18 +27,6 @@
 
     return isNoteShown || isThreadAggregationShown;
   });
-
-  /**
-   * Determine active target element for searching.
-   */
-  const getTargetElement = (): HTMLElement | null => {
-    if (sessionState.activePopup === 'threadAggregation')
-      return document.querySelector('.aggregation-container');
-
-    return document.querySelector('.editor-main');
-  };
-
-  const findService = new FindInElement(getTargetElement);
 
   /**
    * Close the search panel.
@@ -63,97 +48,10 @@
     }
 
     if (e.key === 'Enter') {
-      e.shiftKey ? prevMatch() : nextMatch();
+      e.shiftKey ? controller.prevMatch() : controller.nextMatch();
       e.preventDefault();
       e.stopPropagation();
     }
-  };
-
-  /**
-   * Apply highlights and scroll active match into view.
-   */
-  const updateHighlights = () => {
-    highlightService.applyHighlights(searchResults, currentIndex);
-  };
-
-  const scrollToActiveMatch = () => {
-    const activeRange = searchResults[currentIndex];
-    if (!activeRange) return;
-
-    activeRange.startContainer.parentElement?.scrollIntoView({
-      block: 'center',
-      behavior: 'smooth',
-    });
-  };
-
-  /**
-   * Perform a new search.
-   */
-  const performSearch = (scrollToMatch = true) => {
-    highlightService.clearHighlights();
-
-    searchResults = findService.search(searchQuery);
-
-    if (searchResults.length === 0) {
-      currentIndex = 0;
-      return;
-    }
-
-    if (currentIndex >= searchResults.length) currentIndex = 0;
-
-    updateHighlights();
-    if (scrollToMatch) scrollToActiveMatch();
-  };
-
-  /**
-   * Debounced re-search for editor DOM mutations: keeps results and
-   * highlights in sync while typing in the note without a full-DOM scan per
-   * keystroke and without moving the scroll position.
-   */
-  const scheduleSearch = () => {
-    if (searchTimeout) clearTimeout(searchTimeout);
-    searchTimeout = setTimeout(() => {
-      searchTimeout = null;
-      performSearch(false);
-    }, 200);
-  };
-
-  /**
-   * Start observing DOM changes.
-   */
-  const setupObserver = () => {
-    const target = getTargetElement();
-
-    if (!target) {
-      observer.disconnect();
-      return;
-    }
-
-    observer.observe(target, scheduleSearch);
-  };
-
-  /**
-   * Navigate to next match.
-   */
-  const nextMatch = () => {
-    if (searchResults.length === 0) return;
-
-    currentIndex = (currentIndex + 1) % searchResults.length;
-    updateHighlights();
-    scrollToActiveMatch();
-  };
-
-  /**
-   * Navigate to previous match.
-   */
-  const prevMatch = () => {
-    if (searchResults.length === 0) return;
-
-    currentIndex =
-      (currentIndex - 1 + searchResults.length) % searchResults.length;
-
-    updateHighlights();
-    scrollToActiveMatch();
   };
 
   /**
@@ -162,20 +60,6 @@
   const focusSearchInput = () => {
     inputEl?.focus();
     inputEl?.select();
-  };
-
-  /**
-   * Resets the search state.
-   */
-  const resetSearch = () => {
-    if (searchTimeout) {
-      clearTimeout(searchTimeout);
-      searchTimeout = null;
-    }
-    highlightService.clearHighlights();
-    searchResults = [];
-    currentIndex = 0;
-    observer.disconnect();
   };
 
   useShortcuts({
@@ -200,7 +84,7 @@
    */
   $effect(() => {
     if (!sessionState.showFindInNote || !isSearchable) {
-      resetSearch();
+      controller.resetSearch();
       return;
     }
 
@@ -209,14 +93,13 @@
     searchQuery;
 
     tick().then(() => {
-      performSearch();
-      setupObserver();
+      controller.performSearch();
+      controller.setupObserver();
     });
   });
 
   onDestroy(() => {
-    resetSearch();
-    highlightService.cleanup();
+    controller.cleanup();
   });
 </script>
 
@@ -232,10 +115,11 @@
         viewBox="0 -960 960 960"
         width="1.2rem"
         fill="currentColor"
-        ><path
-          d="m590-160 80 80H240q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h360l200 240v480q0 20-8.5 36.5T768-96L560-302q-17 11-37 16.5t-43 5.5q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 23-5.5 43T618-360l102 104v-356L562-800H240v640h350Zm-53.5-223.5Q560-407 560-440t-23.5-56.5Q513-520 480-520t-56.5 23.5Q400-473 400-440t23.5 56.5Q447-360 480-360t56.5-23.5ZM480-440Zm0 0Z"
-        /></svg
       >
+        <path
+          d="m590-160 80 80H240q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h360l200 240v480q0 20-8.5 36.5T768-96L560-302q-17 11-37 16.5t-43 5.5q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 23-5.5 43T618-360l102 104v-356L562-800H240v640h350Zm-53.5-223.5Q560-407 560-440t-23.5-56.5Q513-520 480-520t-56.5 23.5Q400-473 400-440t23.5 56.5Q447-360 480-360t56.5-23.5ZM480-440Zm0 0Z"
+        />
+      </svg>
     </div>
 
     <input
@@ -248,15 +132,15 @@
     />
 
     <div class="search-status">
-      {searchResults.length > 0
-        ? `${currentIndex + 1} / ${searchResults.length}`
+      {controller.searchResults.length > 0
+        ? `${controller.currentIndex + 1} / ${controller.searchResults.length}`
         : '0 / 0'}
     </div>
 
     <div class="search-actions">
       <button
         class="action-btn"
-        onclick={prevMatch}
+        onclick={() => controller.prevMatch()}
         title={$t('find_in_note.prev')}
         aria-label={$t('find_in_note.prev')}
       >
@@ -273,7 +157,7 @@
 
       <button
         class="action-btn"
-        onclick={nextMatch}
+        onclick={() => controller.nextMatch()}
         title={$t('find_in_note.next')}
         aria-label={$t('find_in_note.next')}
       >
